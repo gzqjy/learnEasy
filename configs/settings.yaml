@@ -1,0 +1,89 @@
+# LearnEasy 运行时默认配置文件（严禁在此文件提交真实 API Key 或个人 Cookie 凭据）
+# 配置优先级：环境变量 (LEARNEASY_*) > Web 持久化层 (SQLite / 0600 secrets.json) > 本文件 > 基础安全回退值
+
+server:
+  host: "127.0.0.1"
+  port: 8765
+
+paths:
+  data_dir: "./data"
+  db_path: "./data/learneasy.db"
+  secrets_path: "./data/secrets.json"
+  tianjin_config_dir: "./configs/tianjin"
+  local_import_dir: "./data/local_imports"
+  export_dir: "./data/exports"
+
+tools:
+  # 支持设置为 "auto" 自动从系统 PATH 探测，或指定绝对可执行文件路径
+  pandoc_bin: "auto"
+  chrome_bin: "auto"
+
+zxx_platform:
+  # 国家中小学智慧教育平台公开教材目录与资源模板配置（全部端点可配置，绝不硬编码在源码中）
+  version_url: "https://s-file-1.ykt.cbern.com.cn/zxx/ndrs/resources/tch_material/version/data_version.json"
+  catalog_base_url: "https://s-file-1.ykt.cbern.com.cn/zxx/ndrs/resources/tch_material/part"
+  detail_url_template: "https://s-file-1.ykt.cbern.com.cn/zxx/ndrv2/resources/tch_material/details/{content_id}.json"
+  # 留空时默认先经现行 ndrv2 公开详情接口精准解析 ti_items 中的真实 PDF 地址（兼容带时间戳文件名）
+  pdf_url_template: ""
+  preview_url_template: "https://basic.smartedu.cn/tchMaterial/detail?contentType=assets_document&contentId={content_id}&catalogType=tchMaterial&subCatalog=tchMaterial"
+  timeout_seconds: 30.0
+  user_agent: "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+
+parser:
+  # 无书签扫描版 PDF 缩略图初筛页数上限
+  toc_scan_pages: 12
+  # 渲染给视觉大模型识别的图像 DPI
+  render_dpi: 180
+  # 判定为可信纯文本页的最少有效字符阈值
+  min_text_chars_per_page: 80
+  # 单页图像面积占比超过该阈值时转交视觉解析
+  max_image_coverage_ratio: 0.55
+
+llm:
+  # 默认槽位：当视觉/命题/验算子角色未单独覆盖对应字段时自动回退使用 default
+  default:
+    base_url: ""
+    api_key: ""
+    model: ""
+    timeout_seconds: 60.0
+    max_retries: 3
+    temperature: 0.2
+    max_concurrency: 2
+  # 视觉解析专用槽位（留空字段自动回退到 default）
+  vision:
+    base_url: ""
+    api_key: ""
+    model: ""
+    timeout_seconds: null
+    max_retries: null
+    temperature: null
+    max_concurrency: null
+  # 知识点整理与智能命题槽位（留空字段自动回退到 default）
+  generation:
+    base_url: ""
+    api_key: ""
+    model: ""
+    timeout_seconds: null
+    max_retries: null
+    temperature: null
+    max_concurrency: null
+  # 理科与防超纲独立二次验算槽位（留空字段自动回退到 default）
+  verification:
+    base_url: ""
+    api_key: ""
+    model: ""
+    timeout_seconds: null
+    max_retries: null
+    temperature: null
+    max_concurrency: null
+
+export:
+  # 学生空白卷各主观题型预留作答空行数
+  blank_lines_short_answer: 6
+  blank_lines_essay: 14
+  # 无头 Chrome 打印 PDF 超时秒数
+  chrome_timeout_seconds: 45
+  # 本地离线 KaTeX 静态资源目录（零外网 CDN 依赖）
+  katex_asset_dir: "./backend/app/exporter/static/katex"
+  # Word 原生样式参考模板路径
+  reference_docx_path: "./data/templates/reference.docx"

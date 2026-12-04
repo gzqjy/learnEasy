@@ -1,0 +1,1239 @@
+# 天津全学段（小学/初中/高中）各科试卷蓝图只读出厂基线
+# 注意：
+# 1. 本文件为系统出厂只读基线，用户自定义或覆写蓝图统一落盘 SQLite custom_exam_blueprints 表。
+# 2. 每一份蓝图的大题分值之和必须严格等于 total_score。
+# 3. 英语试卷保留完整满分结构，听力大题标记 is_listening: true, is_grouped: true，供教师解析卷输出完整听力原文脚本。
+
+schema_version: 1
+
+blueprints:
+  # ==================== 小学阶段（100 分制） ====================
+  # 小学语文
+  - id: tj_primary_chinese_unit
+    name: 天津小学语文单元检测卷（100分制）
+    stage: primary
+    subject: 语文
+    exam_type: unit
+    total_score: 100
+    duration_minutes: 60
+    difficulty_ratio: {easy: 0.7, medium: 0.2, hard: 0.1}
+    sections:
+      - {title: "一、字词积累与书写", question_type: "fill_blank", count: 5, score_per_question: 4.0, instructions: "考查本单元重点字音、字形与词语搭配"}
+      - {title: "二、句子与古诗默写", question_type: "short_answer", count: 5, score_per_question: 4.0, instructions: "考查课文名句默写与基本句式改写"}
+      - {title: "三、课内外阅读理解", question_type: "reading_comprehension", count: 2, section_total_score: 30.0, is_grouped: true, sub_question_count_per_group: 4, instructions: "共2篇短文（每篇4小题，合计30分）"}
+      - {title: "四、单元习作小练笔", question_type: "writing", count: 1, score_per_question: 30.0, instructions: "紧扣本单元习作主题"}
+
+  - id: tj_primary_chinese_monthly
+    name: 天津小学语文月度综合卷（100分制）
+    stage: primary
+    subject: 语文
+    exam_type: monthly
+    total_score: 100
+    duration_minutes: 70
+    difficulty_ratio: {easy: 0.65, medium: 0.25, hard: 0.1}
+    sections:
+      - {title: "一、字词积累与运用", question_type: "fill_blank", count: 5, score_per_question: 4.0}
+      - {title: "二、基础知识选择", question_type: "single_choice", count: 5, score_per_question: 3.0}
+      - {title: "三、古诗文默写与句式训练", question_type: "short_answer", count: 5, score_per_question: 3.0}
+      - {title: "四、阅读理解", question_type: "reading_comprehension", count: 2, section_total_score: 25.0, is_grouped: true, sub_question_count_per_group: 4}
+      - {title: "五、习作表达", question_type: "writing", count: 1, score_per_question: 25.0}
+
+  - id: tj_primary_chinese_midterm
+    name: 天津小学语文期中检测卷（100分制）
+    stage: primary
+    subject: 语文
+    exam_type: midterm
+    total_score: 100
+    duration_minutes: 90
+    difficulty_ratio: {easy: 0.6, medium: 0.3, hard: 0.1}
+    sections:
+      - {title: "一、积累与运用", question_type: "fill_blank", count: 6, score_per_question: 3.0}
+      - {title: "二、语言知识选择题", question_type: "single_choice", count: 4, score_per_question: 3.0}
+      - {title: "三、古诗文默写与句子训练", question_type: "short_answer", count: 4, score_per_question: 3.0}
+      - {title: "四、课内外阅读理解", question_type: "reading_comprehension", count: 2, section_total_score: 28.0, is_grouped: true, sub_question_count_per_group: 4}
+      - {title: "五、习作表达", question_type: "writing", count: 1, score_per_question: 30.0}
+
+  - id: tj_primary_chinese_final
+    name: 天津小学语文期末质量监测卷（100分制）
+    stage: primary
+    subject: 语文
+    exam_type: final
+    total_score: 100
+    duration_minutes: 90
+    difficulty_ratio: {easy: 0.6, medium: 0.3, hard: 0.1}
+    sections:
+      - {title: "一、积累与运用", question_type: "fill_blank", count: 6, score_per_question: 3.0}
+      - {title: "二、语言知识选择题", question_type: "single_choice", count: 4, score_per_question: 3.0}
+      - {title: "三、古诗文默写与句子训练", question_type: "short_answer", count: 4, score_per_question: 3.0}
+      - {title: "四、课内外阅读理解", question_type: "reading_comprehension", count: 2, section_total_score: 28.0, is_grouped: true, sub_question_count_per_group: 4}
+      - {title: "五、习作表达", question_type: "writing", count: 1, score_per_question: 30.0}
+
+  # 小学数学
+  - id: tj_primary_math_unit
+    name: 天津小学数学单元检测卷（100分制）
+    stage: primary
+    subject: 数学
+    exam_type: unit
+    total_score: 100
+    duration_minutes: 60
+    difficulty_ratio: {easy: 0.7, medium: 0.2, hard: 0.1}
+    sections:
+      - {title: "一、填空题", question_type: "fill_blank", count: 10, score_per_question: 2.0}
+      - {title: "二、选择题", question_type: "single_choice", count: 6, score_per_question: 2.0}
+      - {title: "三、判断题", question_type: "true_false", count: 5, score_per_question: 2.0}
+      - {title: "四、计算题", question_type: "calculation", count: 6, score_per_question: 4.0}
+      - {title: "五、解决问题", question_type: "short_answer", count: 4, section_total_score: 34.0}
+
+  - id: tj_primary_math_monthly
+    name: 天津小学数学月度检测卷（100分制）
+    stage: primary
+    subject: 数学
+    exam_type: monthly
+    total_score: 100
+    duration_minutes: 60
+    difficulty_ratio: {easy: 0.65, medium: 0.25, hard: 0.1}
+    sections:
+      - {title: "一、口算与直接写得数", question_type: "calculation", count: 10, score_per_question: 1.0}
+      - {title: "二、填空题", question_type: "fill_blank", count: 10, score_per_question: 2.0}
+      - {title: "三、选择题", question_type: "single_choice", count: 6, score_per_question: 2.0}
+      - {title: "四、判断题", question_type: "true_false", count: 5, score_per_question: 2.0}
+      - {title: "五、脱式计算与解方程", question_type: "calculation", count: 4, score_per_question: 4.0}
+      - {title: "六、解决问题", question_type: "short_answer", count: 5, section_total_score: 32.0}
+
+  - id: tj_primary_math_midterm
+    name: 天津小学数学期中检测卷（100分制）
+    stage: primary
+    subject: 数学
+    exam_type: midterm
+    total_score: 100
+    duration_minutes: 80
+    difficulty_ratio: {easy: 0.6, medium: 0.3, hard: 0.1}
+    sections:
+      - {title: "一、口算与直接写得数", question_type: "calculation", count: 10, score_per_question: 1.0}
+      - {title: "二、填空题", question_type: "fill_blank", count: 10, score_per_question: 2.0}
+      - {title: "三、选择题", question_type: "single_choice", count: 6, score_per_question: 2.0}
+      - {title: "四、判断题", question_type: "true_false", count: 5, score_per_question: 2.0}
+      - {title: "五、脱式计算与解方程", question_type: "calculation", count: 4, score_per_question: 4.0}
+      - {title: "六、解决问题", question_type: "short_answer", count: 5, section_total_score: 32.0}
+
+  - id: tj_primary_math_final
+    name: 天津小学数学期末质量监测卷（100分制）
+    stage: primary
+    subject: 数学
+    exam_type: final
+    total_score: 100
+    duration_minutes: 80
+    difficulty_ratio: {easy: 0.6, medium: 0.3, hard: 0.1}
+    sections:
+      - {title: "一、口算与直接写得数", question_type: "calculation", count: 10, score_per_question: 1.0}
+      - {title: "二、填空题", question_type: "fill_blank", count: 10, score_per_question: 2.0}
+      - {title: "三、选择题", question_type: "single_choice", count: 6, score_per_question: 2.0}
+      - {title: "四、判断题", question_type: "true_false", count: 5, score_per_question: 2.0}
+      - {title: "五、脱式计算与解方程", question_type: "calculation", count: 4, score_per_question: 4.0}
+      - {title: "六、解决问题", question_type: "short_answer", count: 5, section_total_score: 32.0}
+
+  # 小学英语（人教精通版，含听力脚本大题）
+  - id: tj_primary_english_unit
+    name: 天津小学英语单元检测卷（人教精通版·100分制）
+    stage: primary
+    subject: 英语
+    exam_type: unit
+    total_score: 100
+    duration_minutes: 60
+    difficulty_ratio: {easy: 0.7, medium: 0.2, hard: 0.1}
+    sections:
+      - {title: "一、听力理解", question_type: "listening_choice", count: 2, section_total_score: 20.0, is_grouped: true, is_listening: true, sub_question_count_per_group: 5, instructions: "教师解析卷输出完整听力原文脚本，不生成音频"}
+      - {title: "二、词汇与单项选择", question_type: "single_choice", count: 15, score_per_question: 2.0}
+      - {title: "三、句型转换与连词成句", question_type: "short_answer", count: 5, score_per_question: 3.0}
+      - {title: "四、阅读理解", question_type: "reading_comprehension", count: 2, section_total_score: 25.0, is_grouped: true, sub_question_count_per_group: 5}
+      - {title: "五、书面表达", question_type: "writing", count: 1, score_per_question: 10.0}
+
+  - id: tj_primary_english_monthly
+    name: 天津小学英语月度检测卷（人教精通版·100分制）
+    stage: primary
+    subject: 英语
+    exam_type: monthly
+    total_score: 100
+    duration_minutes: 60
+    difficulty_ratio: {easy: 0.65, medium: 0.25, hard: 0.1}
+    sections:
+      - {title: "一、听力理解", question_type: "listening_choice", count: 3, section_total_score: 30.0, is_grouped: true, is_listening: true, sub_question_count_per_group: 5, instructions: "教师解析卷输出完整听力原文脚本"}
+      - {title: "二、词汇与单项选择", question_type: "single_choice", count: 10, score_per_question: 2.0}
+      - {title: "三、情景交际与补全对话", question_type: "cloze", count: 1, section_total_score: 10.0, is_grouped: true, sub_question_count_per_group: 5}
+      - {title: "四、连词成句与句型转换", question_type: "short_answer", count: 5, score_per_question: 2.0}
+      - {title: "五、阅读理解", question_type: "reading_comprehension", count: 2, section_total_score: 20.0, is_grouped: true, sub_question_count_per_group: 5}
+      - {title: "六、书面表达", question_type: "writing", count: 1, score_per_question: 10.0}
+
+  - id: tj_primary_english_midterm
+    name: 天津小学英语期中检测卷（人教精通版·100分制）
+    stage: primary
+    subject: 英语
+    exam_type: midterm
+    total_score: 100
+    duration_minutes: 60
+    difficulty_ratio: {easy: 0.6, medium: 0.3, hard: 0.1}
+    sections:
+      - {title: "一、听力理解", question_type: "listening_choice", count: 3, section_total_score: 30.0, is_grouped: true, is_listening: true, sub_question_count_per_group: 5, instructions: "教师解析卷输出完整听力原文脚本"}
+      - {title: "二、词汇与单项选择", question_type: "single_choice", count: 10, score_per_question: 2.0}
+      - {title: "三、情景交际与补全对话", question_type: "cloze", count: 1, section_total_score: 10.0, is_grouped: true, sub_question_count_per_group: 5}
+      - {title: "四、连词成句与句型转换", question_type: "short_answer", count: 5, score_per_question: 2.0}
+      - {title: "五、阅读理解", question_type: "reading_comprehension", count: 2, section_total_score: 20.0, is_grouped: true, sub_question_count_per_group: 5}
+      - {title: "六、书面表达", question_type: "writing", count: 1, score_per_question: 10.0}
+
+  - id: tj_primary_english_final
+    name: 天津小学英语期末检测卷（人教精通版·100分制）
+    stage: primary
+    subject: 英语
+    exam_type: final
+    total_score: 100
+    duration_minutes: 60
+    difficulty_ratio: {easy: 0.6, medium: 0.3, hard: 0.1}
+    sections:
+      - {title: "一、听力理解", question_type: "listening_choice", count: 3, section_total_score: 30.0, is_grouped: true, is_listening: true, sub_question_count_per_group: 5, instructions: "教师解析卷输出完整听力原文脚本"}
+      - {title: "二、词汇与单项选择", question_type: "single_choice", count: 10, score_per_question: 2.0}
+      - {title: "三、情景交际与补全对话", question_type: "cloze", count: 1, section_total_score: 10.0, is_grouped: true, sub_question_count_per_group: 5}
+      - {title: "四、连词成句与句型转换", question_type: "short_answer", count: 5, score_per_question: 2.0}
+      - {title: "五、阅读理解", question_type: "reading_comprehension", count: 2, section_total_score: 20.0, is_grouped: true, sub_question_count_per_group: 5}
+      - {title: "六、书面表达", question_type: "writing", count: 1, score_per_question: 10.0}
+
+  # 小学科学
+  - id: tj_primary_science_unit
+    name: 天津小学科学单元检测卷（100分制）
+    stage: primary
+    subject: 科学
+    exam_type: unit
+    total_score: 100
+    duration_minutes: 60
+    difficulty_ratio: {easy: 0.7, medium: 0.2, hard: 0.1}
+    sections:
+      - {title: "一、选择题", question_type: "single_choice", count: 15, score_per_question: 2.0}
+      - {title: "二、判断题", question_type: "true_false", count: 10, score_per_question: 2.0}
+      - {title: "三、填空题", question_type: "fill_blank", count: 10, score_per_question: 2.0}
+      - {title: "四、实验与观察探究", question_type: "experiment", count: 2, section_total_score: 30.0, is_grouped: true, sub_question_count_per_group: 5}
+
+  - id: tj_primary_science_monthly
+    name: 天津小学科学月度检测卷（100分制）
+    stage: primary
+    subject: 科学
+    exam_type: monthly
+    total_score: 100
+    duration_minutes: 60
+    difficulty_ratio: {easy: 0.65, medium: 0.25, hard: 0.1}
+    sections:
+      - {title: "一、选择题", question_type: "single_choice", count: 15, score_per_question: 2.0}
+      - {title: "二、判断题", question_type: "true_false", count: 10, score_per_question: 2.0}
+      - {title: "三、填空题", question_type: "fill_blank", count: 10, score_per_question: 2.0}
+      - {title: "四、实验与观察探究", question_type: "experiment", count: 2, section_total_score: 30.0, is_grouped: true, sub_question_count_per_group: 5}
+
+  - id: tj_primary_science_midterm
+    name: 天津小学科学期中检测卷（100分制）
+    stage: primary
+    subject: 科学
+    exam_type: midterm
+    total_score: 100
+    duration_minutes: 60
+    difficulty_ratio: {easy: 0.6, medium: 0.3, hard: 0.1}
+    sections:
+      - {title: "一、选择题", question_type: "single_choice", count: 15, score_per_question: 2.0}
+      - {title: "二、判断题", question_type: "true_false", count: 10, score_per_question: 2.0}
+      - {title: "三、填空题", question_type: "fill_blank", count: 10, score_per_question: 2.0}
+      - {title: "四、实验与观察探究", question_type: "experiment", count: 2, section_total_score: 30.0, is_grouped: true, sub_question_count_per_group: 5}
+
+  - id: tj_primary_science_final
+    name: 天津小学科学期末检测卷（100分制）
+    stage: primary
+    subject: 科学
+    exam_type: final
+    total_score: 100
+    duration_minutes: 60
+    difficulty_ratio: {easy: 0.6, medium: 0.3, hard: 0.1}
+    sections:
+      - {title: "一、选择题", question_type: "single_choice", count: 15, score_per_question: 2.0}
+      - {title: "二、判断题", question_type: "true_false", count: 10, score_per_question: 2.0}
+      - {title: "三、填空题", question_type: "fill_blank", count: 10, score_per_question: 2.0}
+      - {title: "四、实验与观察探究", question_type: "experiment", count: 2, section_total_score: 30.0, is_grouped: true, sub_question_count_per_group: 5}
+
+  # ==================== 初中阶段（对齐天津中考结构） ====================
+  # 初中语文（期中/期末 120 分，单元/月考 100 分）
+  - id: tj_junior_chinese_unit
+    name: 天津初中语文单元测试卷（100分制）
+    stage: junior
+    subject: 语文
+    exam_type: unit
+    total_score: 100
+    duration_minutes: 60
+    difficulty_ratio: {easy: 0.6, medium: 0.3, hard: 0.1}
+    sections:
+      - {title: "一、语言积累与运用", question_type: "single_choice", count: 6, score_per_question: 3.0}
+      - {title: "二、古诗文默写", question_type: "fill_blank", count: 6, score_per_question: 2.0}
+      - {title: "三、古诗文阅读", question_type: "reading_comprehension", count: 1, section_total_score: 12.0, is_grouped: true, sub_question_count_per_group: 4}
+      - {title: "四、现代文阅读", question_type: "reading_comprehension", count: 1, section_total_score: 18.0, is_grouped: true, sub_question_count_per_group: 4}
+      - {title: "五、写作", question_type: "writing", count: 1, score_per_question: 40.0}
+
+  - id: tj_junior_chinese_monthly
+    name: 天津初中语文月度综合卷（100分制）
+    stage: junior
+    subject: 语文
+    exam_type: monthly
+    total_score: 100
+    duration_minutes: 90
+    difficulty_ratio: {easy: 0.55, medium: 0.3, hard: 0.15}
+    sections:
+      - {title: "一、语言积累与运用", question_type: "single_choice", count: 6, score_per_question: 3.0}
+      - {title: "二、古诗文默写", question_type: "fill_blank", count: 6, score_per_question: 2.0}
+      - {title: "三、古诗文阅读", question_type: "reading_comprehension", count: 1, section_total_score: 12.0, is_grouped: true, sub_question_count_per_group: 4}
+      - {title: "四、现代文阅读", question_type: "reading_comprehension", count: 1, section_total_score: 18.0, is_grouped: true, sub_question_count_per_group: 4}
+      - {title: "五、写作", question_type: "writing", count: 1, score_per_question: 40.0}
+
+  - id: tj_junior_chinese_midterm
+    name: 天津初中语文期中试卷（中考标准120分制）
+    stage: junior
+    subject: 语文
+    exam_type: midterm
+    total_score: 120
+    duration_minutes: 120
+    difficulty_ratio: {easy: 0.5, medium: 0.35, hard: 0.15}
+    sections:
+      - {title: "一、语言积累与运用（第1-11题）", question_type: "single_choice", count: 11, section_total_score: 29.0, instructions: "对齐天津中考结构：前4题每题2分，第5-11题每题3分"}
+      - {title: "二、古诗文默写", question_type: "fill_blank", count: 6, score_per_question: 1.0}
+      - {title: "三、课内外古诗文阅读", question_type: "reading_comprehension", count: 2, section_total_score: 15.0, is_grouped: true, sub_question_count_per_group: 3}
+      - {title: "四、现代文阅读", question_type: "reading_comprehension", count: 2, section_total_score: 15.0, is_grouped: true, sub_question_count_per_group: 4}
+      - {title: "五、综合性学习与名著阅读", question_type: "material_analysis", count: 2, section_total_score: 5.0, is_grouped: true, sub_question_count_per_group: 2}
+      - {title: "六、作文", question_type: "writing", count: 1, score_per_question: 50.0}
+
+  - id: tj_junior_chinese_final
+    name: 天津初中语文期末试卷（中考标准120分制）
+    stage: junior
+    subject: 语文
+    exam_type: final
+    total_score: 120
+    duration_minutes: 120
+    difficulty_ratio: {easy: 0.5, medium: 0.35, hard: 0.15}
+    sections:
+      - {title: "一、语言积累与运用（第1-11题）", question_type: "single_choice", count: 11, section_total_score: 29.0, instructions: "对齐天津中考结构：前4题每题2分，第5-11题每题3分"}
+      - {title: "二、古诗文默写", question_type: "fill_blank", count: 6, score_per_question: 1.0}
+      - {title: "三、课内外古诗文阅读", question_type: "reading_comprehension", count: 2, section_total_score: 15.0, is_grouped: true, sub_question_count_per_group: 3}
+      - {title: "四、现代文阅读", question_type: "reading_comprehension", count: 2, section_total_score: 15.0, is_grouped: true, sub_question_count_per_group: 4}
+      - {title: "五、综合性学习与名著阅读", question_type: "material_analysis", count: 2, section_total_score: 5.0, is_grouped: true, sub_question_count_per_group: 2}
+      - {title: "六、作文", question_type: "writing", count: 1, score_per_question: 50.0}
+
+  # 初中数学（期中/期末对齐天津中考 120 分：12×3 + 6×3 + 7解=66；单元/月考 100 分）
+  - id: tj_junior_math_unit
+    name: 天津初中数学单元测试卷（100分制）
+    stage: junior
+    subject: 数学
+    exam_type: unit
+    total_score: 100
+    duration_minutes: 60
+    difficulty_ratio: {easy: 0.6, medium: 0.3, hard: 0.1}
+    sections:
+      - {title: "一、选择题", question_type: "single_choice", count: 10, score_per_question: 3.0}
+      - {title: "二、填空题", question_type: "fill_blank", count: 6, score_per_question: 3.0}
+      - {title: "三、解答题", question_type: "short_answer", count: 5, section_total_score: 52.0}
+
+  - id: tj_junior_math_monthly
+    name: 天津初中数学月度综合卷（100分制）
+    stage: junior
+    subject: 数学
+    exam_type: monthly
+    total_score: 100
+    duration_minutes: 80
+    difficulty_ratio: {easy: 0.55, medium: 0.3, hard: 0.15}
+    sections:
+      - {title: "一、选择题", question_type: "single_choice", count: 10, score_per_question: 3.0}
+      - {title: "二、填空题", question_type: "fill_blank", count: 6, score_per_question: 3.0}
+      - {title: "三、解答题", question_type: "short_answer", count: 5, section_total_score: 52.0}
+
+  - id: tj_junior_math_midterm
+    name: 天津初中数学期中试卷（中考标准120分制）
+    stage: junior
+    subject: 数学
+    exam_type: midterm
+    total_score: 120
+    duration_minutes: 100
+    difficulty_ratio: {easy: 0.5, medium: 0.35, hard: 0.15}
+    sections:
+      - {title: "一、选择题", question_type: "single_choice", count: 12, score_per_question: 3.0, instructions: "12道单选题，每小题3分共36分"}
+      - {title: "二、填空题", question_type: "fill_blank", count: 6, score_per_question: 3.0, instructions: "6道填空题，每小题3分共18分"}
+      - {title: "三、解答题", question_type: "short_answer", count: 7, section_total_score: 66.0, instructions: "7道解答题，第19-20题各8分，第21-25题各10分，共66分"}
+
+  - id: tj_junior_math_final
+    name: 天津初中数学期末试卷（中考标准120分制）
+    stage: junior
+    subject: 数学
+    exam_type: final
+    total_score: 120
+    duration_minutes: 100
+    difficulty_ratio: {easy: 0.5, medium: 0.35, hard: 0.15}
+    sections:
+      - {title: "一、选择题", question_type: "single_choice", count: 12, score_per_question: 3.0, instructions: "12道单选题，每小题3分共36分"}
+      - {title: "二、填空题", question_type: "fill_blank", count: 6, score_per_question: 3.0, instructions: "6道填空题，每小题3分共18分"}
+      - {title: "三、解答题", question_type: "short_answer", count: 7, section_total_score: 66.0, instructions: "7道解答题，第19-20题各8分，第21-25题各10分，共66分"}
+
+  # 初中英语（外研版，期中/期末对齐天津中考 120 分制含完整听力原文脚本）
+  - id: tj_junior_english_unit
+    name: 天津初中英语单元测试卷（外研版·100分制）
+    stage: junior
+    subject: 英语
+    exam_type: unit
+    total_score: 100
+    duration_minutes: 60
+    difficulty_ratio: {easy: 0.6, medium: 0.3, hard: 0.1}
+    sections:
+      - {title: "一、听力理解", question_type: "listening_choice", count: 2, section_total_score: 15.0, is_grouped: true, is_listening: true, sub_question_count_per_group: 5, instructions: "教师解析卷输出完整听力原文脚本，学生卷隐藏"}
+      - {title: "二、单项填空", question_type: "single_choice", count: 15, score_per_question: 1.0}
+      - {title: "三、完形填空", question_type: "cloze", count: 1, section_total_score: 15.0, is_grouped: true, sub_question_count_per_group: 10}
+      - {title: "四、阅读理解", question_type: "reading_comprehension", count: 2, section_total_score: 20.0, is_grouped: true, sub_question_count_per_group: 5}
+      - {title: "五、完成句子", question_type: "fill_blank", count: 5, score_per_question: 2.0}
+      - {title: "六、综合填空", question_type: "cloze", count: 1, section_total_score: 10.0, is_grouped: true, sub_question_count_per_group: 10}
+      - {title: "七、书面表达", question_type: "writing", count: 1, score_per_question: 15.0}
+
+  - id: tj_junior_english_monthly
+    name: 天津初中英语月度综合卷（外研版·100分制）
+    stage: junior
+    subject: 英语
+    exam_type: monthly
+    total_score: 100
+    duration_minutes: 80
+    difficulty_ratio: {easy: 0.55, medium: 0.3, hard: 0.15}
+    sections:
+      - {title: "一、听力理解", question_type: "listening_choice", count: 2, section_total_score: 15.0, is_grouped: true, is_listening: true, sub_question_count_per_group: 5, instructions: "教师解析卷输出完整听力原文脚本，学生卷隐藏"}
+      - {title: "二、单项填空", question_type: "single_choice", count: 15, score_per_question: 1.0}
+      - {title: "三、完形填空", question_type: "cloze", count: 1, section_total_score: 15.0, is_grouped: true, sub_question_count_per_group: 10}
+      - {title: "四、阅读理解", question_type: "reading_comprehension", count: 2, section_total_score: 20.0, is_grouped: true, sub_question_count_per_group: 5}
+      - {title: "五、完成句子", question_type: "fill_blank", count: 5, score_per_question: 2.0}
+      - {title: "六、综合填空", question_type: "cloze", count: 1, section_total_score: 10.0, is_grouped: true, sub_question_count_per_group: 10}
+      - {title: "七、书面表达", question_type: "writing", count: 1, score_per_question: 15.0}
+
+  - id: tj_junior_english_midterm
+    name: 天津初中英语期中试卷（外研版·中考标准120分制）
+    stage: junior
+    subject: 英语
+    exam_type: midterm
+    total_score: 120
+    duration_minutes: 100
+    difficulty_ratio: {easy: 0.5, medium: 0.35, hard: 0.15}
+    sections:
+      - {title: "一、听力理解", question_type: "listening_choice", count: 4, section_total_score: 20.0, is_grouped: true, is_listening: true, sub_question_count_per_group: 5, instructions: "共20小题每题1分，教师解析卷附完整听力原文脚本"}
+      - {title: "二、单项填空", question_type: "single_choice", count: 15, score_per_question: 1.0}
+      - {title: "三、完形填空", question_type: "cloze", count: 1, section_total_score: 10.0, is_grouped: true, sub_question_count_per_group: 10}
+      - {title: "四、阅读理解", question_type: "reading_comprehension", count: 3, section_total_score: 30.0, is_grouped: true, sub_question_count_per_group: 5}
+      - {title: "五、补全对话", question_type: "cloze", count: 1, section_total_score: 5.0, is_grouped: true, sub_question_count_per_group: 5}
+      - {title: "六、完成句子", question_type: "fill_blank", count: 5, score_per_question: 2.0}
+      - {title: "七、任务型阅读", question_type: "reading_comprehension", count: 1, section_total_score: 5.0, is_grouped: true, sub_question_count_per_group: 5}
+      - {title: "八、综合填空", question_type: "cloze", count: 1, section_total_score: 10.0, is_grouped: true, sub_question_count_per_group: 10}
+      - {title: "九、书面表达", question_type: "writing", count: 1, score_per_question: 15.0}
+
+  - id: tj_junior_english_final
+    name: 天津初中英语期末试卷（外研版·中考标准120分制）
+    stage: junior
+    subject: 英语
+    exam_type: final
+    total_score: 120
+    duration_minutes: 100
+    difficulty_ratio: {easy: 0.5, medium: 0.35, hard: 0.15}
+    sections:
+      - {title: "一、听力理解", question_type: "listening_choice", count: 4, section_total_score: 20.0, is_grouped: true, is_listening: true, sub_question_count_per_group: 5, instructions: "共20小题每题1分，教师解析卷附完整听力原文脚本"}
+      - {title: "二、单项填空", question_type: "single_choice", count: 15, score_per_question: 1.0}
+      - {title: "三、完形填空", question_type: "cloze", count: 1, section_total_score: 10.0, is_grouped: true, sub_question_count_per_group: 10}
+      - {title: "四、阅读理解", question_type: "reading_comprehension", count: 3, section_total_score: 30.0, is_grouped: true, sub_question_count_per_group: 5}
+      - {title: "五、补全对话", question_type: "cloze", count: 1, section_total_score: 5.0, is_grouped: true, sub_question_count_per_group: 5}
+      - {title: "六、完成句子", question_type: "fill_blank", count: 5, score_per_question: 2.0}
+      - {title: "七、任务型阅读", question_type: "reading_comprehension", count: 1, section_total_score: 5.0, is_grouped: true, sub_question_count_per_group: 5}
+      - {title: "八、综合填空", question_type: "cloze", count: 1, section_total_score: 10.0, is_grouped: true, sub_question_count_per_group: 10}
+      - {title: "九、书面表达", question_type: "writing", count: 1, score_per_question: 15.0}
+
+  # 初中物理（100分制）
+  - id: tj_junior_physics_unit
+    name: 天津初中物理单元测试卷（100分制）
+    stage: junior
+    subject: 物理
+    exam_type: unit
+    total_score: 100
+    duration_minutes: 50
+    difficulty_ratio: {easy: 0.6, medium: 0.3, hard: 0.1}
+    sections:
+      - {title: "一、单项选择题", question_type: "single_choice", count: 10, score_per_question: 3.0}
+      - {title: "二、多项选择题", question_type: "multi_choice", count: 3, score_per_question: 3.0}
+      - {title: "三、填空题", question_type: "fill_blank", count: 5, score_per_question: 4.0}
+      - {title: "四、实验与计算综合题", question_type: "experiment", count: 4, section_total_score: 41.0, is_grouped: true, sub_question_count_per_group: 3}
+
+  - id: tj_junior_physics_monthly
+    name: 天津初中物理月度综合卷（100分制）
+    stage: junior
+    subject: 物理
+    exam_type: monthly
+    total_score: 100
+    duration_minutes: 60
+    difficulty_ratio: {easy: 0.55, medium: 0.3, hard: 0.15}
+    sections:
+      - {title: "一、单项选择题", question_type: "single_choice", count: 10, score_per_question: 3.0}
+      - {title: "二、多项选择题", question_type: "multi_choice", count: 3, score_per_question: 3.0}
+      - {title: "三、填空题", question_type: "fill_blank", count: 5, score_per_question: 4.0}
+      - {title: "四、实验与计算综合题", question_type: "experiment", count: 4, section_total_score: 41.0, is_grouped: true, sub_question_count_per_group: 3}
+
+  - id: tj_junior_physics_midterm
+    name: 天津初中物理期中试卷（中考标准100分制）
+    stage: junior
+    subject: 物理
+    exam_type: midterm
+    total_score: 100
+    duration_minutes: 60
+    difficulty_ratio: {easy: 0.5, medium: 0.35, hard: 0.15}
+    sections:
+      - {title: "一、单项选择题", question_type: "single_choice", count: 10, score_per_question: 3.0}
+      - {title: "二、多项选择题", question_type: "multi_choice", count: 3, score_per_question: 3.0}
+      - {title: "三、填空题", question_type: "fill_blank", count: 6, score_per_question: 4.0}
+      - {title: "四、综合与实验探究题", question_type: "experiment", count: 4, section_total_score: 37.0, is_grouped: true, sub_question_count_per_group: 3}
+
+  - id: tj_junior_physics_final
+    name: 天津初中物理期末试卷（中考标准100分制）
+    stage: junior
+    subject: 物理
+    exam_type: final
+    total_score: 100
+    duration_minutes: 60
+    difficulty_ratio: {easy: 0.5, medium: 0.35, hard: 0.15}
+    sections:
+      - {title: "一、单项选择题", question_type: "single_choice", count: 10, score_per_question: 3.0}
+      - {title: "二、多项选择题", question_type: "multi_choice", count: 3, score_per_question: 3.0}
+      - {title: "三、填空题", question_type: "fill_blank", count: 6, score_per_question: 4.0}
+      - {title: "四、综合与实验探究题", question_type: "experiment", count: 4, section_total_score: 37.0, is_grouped: true, sub_question_count_per_group: 3}
+
+  # 初中化学（100分制）
+  - id: tj_junior_chemistry_unit
+    name: 天津初中化学单元测试卷（100分制）
+    stage: junior
+    subject: 化学
+    exam_type: unit
+    total_score: 100
+    duration_minutes: 50
+    difficulty_ratio: {easy: 0.6, medium: 0.3, hard: 0.1}
+    sections:
+      - {title: "一、单项选择题", question_type: "single_choice", count: 10, score_per_question: 3.0}
+      - {title: "二、不定项选择题", question_type: "multi_choice", count: 5, score_per_question: 2.0}
+      - {title: "三、填空与简答题", question_type: "short_answer", count: 4, section_total_score: 26.0}
+      - {title: "四、实验探究题", question_type: "experiment", count: 2, section_total_score: 24.0, is_grouped: true, sub_question_count_per_group: 4}
+      - {title: "五、计算题", question_type: "calculation", count: 2, score_per_question: 5.0}
+
+  - id: tj_junior_chemistry_monthly
+    name: 天津初中化学月度综合卷（100分制）
+    stage: junior
+    subject: 化学
+    exam_type: monthly
+    total_score: 100
+    duration_minutes: 60
+    difficulty_ratio: {easy: 0.55, medium: 0.3, hard: 0.15}
+    sections:
+      - {title: "一、单项选择题", question_type: "single_choice", count: 10, score_per_question: 3.0}
+      - {title: "二、不定项选择题", question_type: "multi_choice", count: 5, score_per_question: 2.0}
+      - {title: "三、填空与简答题", question_type: "short_answer", count: 4, section_total_score: 26.0}
+      - {title: "四、实验探究题", question_type: "experiment", count: 2, section_total_score: 24.0, is_grouped: true, sub_question_count_per_group: 4}
+      - {title: "五、计算题", question_type: "calculation", count: 2, score_per_question: 5.0}
+
+  - id: tj_junior_chemistry_midterm
+    name: 天津初中化学期中试卷（中考标准100分制）
+    stage: junior
+    subject: 化学
+    exam_type: midterm
+    total_score: 100
+    duration_minutes: 60
+    difficulty_ratio: {easy: 0.5, medium: 0.35, hard: 0.15}
+    sections:
+      - {title: "一、单项选择题", question_type: "single_choice", count: 10, score_per_question: 2.0}
+      - {title: "二、不定项选择题", question_type: "multi_choice", count: 5, score_per_question: 2.0}
+      - {title: "三、填空题", question_type: "fill_blank", count: 3, section_total_score: 19.0, is_grouped: true, sub_question_count_per_group: 3}
+      - {title: "四、简答题", question_type: "short_answer", count: 3, section_total_score: 19.0}
+      - {title: "五、实验探究题", question_type: "experiment", count: 3, section_total_score: 22.0, is_grouped: true, sub_question_count_per_group: 4}
+      - {title: "六、计算题", question_type: "calculation", count: 2, section_total_score: 10.0}
+
+  - id: tj_junior_chemistry_final
+    name: 天津初中化学期末试卷（中考标准100分制）
+    stage: junior
+    subject: 化学
+    exam_type: final
+    total_score: 100
+    duration_minutes: 60
+    difficulty_ratio: {easy: 0.5, medium: 0.35, hard: 0.15}
+    sections:
+      - {title: "一、单项选择题", question_type: "single_choice", count: 10, score_per_question: 2.0}
+      - {title: "二、不定项选择题", question_type: "multi_choice", count: 5, score_per_question: 2.0}
+      - {title: "三、填空题", question_type: "fill_blank", count: 3, section_total_score: 19.0, is_grouped: true, sub_question_count_per_group: 3}
+      - {title: "四、简答题", question_type: "short_answer", count: 3, section_total_score: 19.0}
+      - {title: "五、实验探究题", question_type: "experiment", count: 3, section_total_score: 22.0, is_grouped: true, sub_question_count_per_group: 4}
+      - {title: "六、计算题", question_type: "calculation", count: 2, section_total_score: 10.0}
+
+  # 初中生物（100分制）
+  - id: tj_junior_biology_unit
+    name: 天津初中生物单元测试卷（100分制）
+    stage: junior
+    subject: 生物
+    exam_type: unit
+    total_score: 100
+    duration_minutes: 45
+    difficulty_ratio: {easy: 0.65, medium: 0.25, hard: 0.1}
+    sections:
+      - {title: "一、单项选择题", question_type: "single_choice", count: 23, score_per_question: 2.0}
+      - {title: "二、材料与实验分析题", question_type: "experiment", count: 4, section_total_score: 54.0, is_grouped: true, sub_question_count_per_group: 4}
+
+  - id: tj_junior_biology_monthly
+    name: 天津初中生物月度综合卷（100分制）
+    stage: junior
+    subject: 生物
+    exam_type: monthly
+    total_score: 100
+    duration_minutes: 60
+    difficulty_ratio: {easy: 0.6, medium: 0.3, hard: 0.1}
+    sections:
+      - {title: "一、单项选择题", question_type: "single_choice", count: 23, score_per_question: 2.0}
+      - {title: "二、材料与实验分析题", question_type: "experiment", count: 4, section_total_score: 54.0, is_grouped: true, sub_question_count_per_group: 4}
+
+  - id: tj_junior_biology_midterm
+    name: 天津初中生物期中试卷（100分制）
+    stage: junior
+    subject: 生物
+    exam_type: midterm
+    total_score: 100
+    duration_minutes: 60
+    difficulty_ratio: {easy: 0.55, medium: 0.35, hard: 0.1}
+    sections:
+      - {title: "一、单项选择题", question_type: "single_choice", count: 23, score_per_question: 2.0}
+      - {title: "二、材料与实验分析题", question_type: "experiment", count: 4, section_total_score: 54.0, is_grouped: true, sub_question_count_per_group: 4}
+
+  - id: tj_junior_biology_final
+    name: 天津初中生物期末试卷（学业水平标准100分制）
+    stage: junior
+    subject: 生物
+    exam_type: final
+    total_score: 100
+    duration_minutes: 60
+    difficulty_ratio: {easy: 0.55, medium: 0.35, hard: 0.1}
+    sections:
+      - {title: "一、单项选择题", question_type: "single_choice", count: 23, score_per_question: 2.0}
+      - {title: "二、材料与实验分析题", question_type: "experiment", count: 4, section_total_score: 54.0, is_grouped: true, sub_question_count_per_group: 4}
+
+  # 初中道德与法治（100分制）
+  - id: tj_junior_morality_unit
+    name: 天津初中道德与法治单元测试卷（100分制）
+    stage: junior
+    subject: 道德与法治
+    exam_type: unit
+    total_score: 100
+    duration_minutes: 45
+    difficulty_ratio: {easy: 0.65, medium: 0.25, hard: 0.1}
+    sections:
+      - {title: "一、单项选择题", question_type: "single_choice", count: 24, score_per_question: 2.0}
+      - {title: "二、材料分析题", question_type: "material_analysis", count: 4, section_total_score: 52.0, is_grouped: true, sub_question_count_per_group: 3}
+
+  - id: tj_junior_morality_monthly
+    name: 天津初中道德与法治月度综合卷（100分制）
+    stage: junior
+    subject: 道德与法治
+    exam_type: monthly
+    total_score: 100
+    duration_minutes: 60
+    difficulty_ratio: {easy: 0.6, medium: 0.3, hard: 0.1}
+    sections:
+      - {title: "一、单项选择题", question_type: "single_choice", count: 24, score_per_question: 2.0}
+      - {title: "二、材料分析题", question_type: "material_analysis", count: 4, section_total_score: 52.0, is_grouped: true, sub_question_count_per_group: 3}
+
+  - id: tj_junior_morality_midterm
+    name: 天津初中道德与法治期中试卷（100分制）
+    stage: junior
+    subject: 道德与法治
+    exam_type: midterm
+    total_score: 100
+    duration_minutes: 60
+    difficulty_ratio: {easy: 0.55, medium: 0.35, hard: 0.1}
+    sections:
+      - {title: "一、单项选择题", question_type: "single_choice", count: 24, score_per_question: 2.0}
+      - {title: "二、材料分析题", question_type: "material_analysis", count: 4, section_total_score: 52.0, is_grouped: true, sub_question_count_per_group: 3}
+
+  - id: tj_junior_morality_final
+    name: 天津初中道德与法治期末试卷（中考标准100分制）
+    stage: junior
+    subject: 道德与法治
+    exam_type: final
+    total_score: 100
+    duration_minutes: 60
+    difficulty_ratio: {easy: 0.55, medium: 0.35, hard: 0.1}
+    sections:
+      - {title: "一、单项选择题", question_type: "single_choice", count: 24, score_per_question: 2.0}
+      - {title: "二、材料分析题", question_type: "material_analysis", count: 4, section_total_score: 52.0, is_grouped: true, sub_question_count_per_group: 3}
+
+  # 初中历史（100分制）
+  - id: tj_junior_history_unit
+    name: 天津初中历史单元测试卷（100分制）
+    stage: junior
+    subject: 历史
+    exam_type: unit
+    total_score: 100
+    duration_minutes: 45
+    difficulty_ratio: {easy: 0.65, medium: 0.25, hard: 0.1}
+    sections:
+      - {title: "一、单项选择题", question_type: "single_choice", count: 25, score_per_question: 2.0}
+      - {title: "二、材料解析题", question_type: "material_analysis", count: 3, section_total_score: 50.0, is_grouped: true, sub_question_count_per_group: 3}
+
+  - id: tj_junior_history_monthly
+    name: 天津初中历史月度综合卷（100分制）
+    stage: junior
+    subject: 历史
+    exam_type: monthly
+    total_score: 100
+    duration_minutes: 60
+    difficulty_ratio: {easy: 0.6, medium: 0.3, hard: 0.1}
+    sections:
+      - {title: "一、单项选择题", question_type: "single_choice", count: 25, score_per_question: 2.0}
+      - {title: "二、材料解析题", question_type: "material_analysis", count: 3, section_total_score: 50.0, is_grouped: true, sub_question_count_per_group: 3}
+
+  - id: tj_junior_history_midterm
+    name: 天津初中历史期中试卷（100分制）
+    stage: junior
+    subject: 历史
+    exam_type: midterm
+    total_score: 100
+    duration_minutes: 60
+    difficulty_ratio: {easy: 0.55, medium: 0.35, hard: 0.1}
+    sections:
+      - {title: "一、单项选择题", question_type: "single_choice", count: 25, score_per_question: 2.0}
+      - {title: "二、材料解析题", question_type: "material_analysis", count: 3, section_total_score: 50.0, is_grouped: true, sub_question_count_per_group: 3}
+
+  - id: tj_junior_history_final
+    name: 天津初中历史期末试卷（中考标准100分制）
+    stage: junior
+    subject: 历史
+    exam_type: final
+    total_score: 100
+    duration_minutes: 60
+    difficulty_ratio: {easy: 0.55, medium: 0.35, hard: 0.1}
+    sections:
+      - {title: "一、单项选择题", question_type: "single_choice", count: 25, score_per_question: 2.0}
+      - {title: "二、材料解析题", question_type: "material_analysis", count: 3, section_total_score: 50.0, is_grouped: true, sub_question_count_per_group: 3}
+
+  # 初中地理（100分制）
+  - id: tj_junior_geography_unit
+    name: 天津初中地理单元测试卷（100分制）
+    stage: junior
+    subject: 地理
+    exam_type: unit
+    total_score: 100
+    duration_minutes: 45
+    difficulty_ratio: {easy: 0.65, medium: 0.25, hard: 0.1}
+    sections:
+      - {title: "一、单项选择题", question_type: "single_choice", count: 23, score_per_question: 2.0}
+      - {title: "二、综合读图分析题", question_type: "material_analysis", count: 4, section_total_score: 54.0, is_grouped: true, sub_question_count_per_group: 4}
+
+  - id: tj_junior_geography_monthly
+    name: 天津初中地理月度综合卷（100分制）
+    stage: junior
+    subject: 地理
+    exam_type: monthly
+    total_score: 100
+    duration_minutes: 60
+    difficulty_ratio: {easy: 0.6, medium: 0.3, hard: 0.1}
+    sections:
+      - {title: "一、单项选择题", question_type: "single_choice", count: 23, score_per_question: 2.0}
+      - {title: "二、综合读图分析题", question_type: "material_analysis", count: 4, section_total_score: 54.0, is_grouped: true, sub_question_count_per_group: 4}
+
+  - id: tj_junior_geography_midterm
+    name: 天津初中地理期中试卷（100分制）
+    stage: junior
+    subject: 地理
+    exam_type: midterm
+    total_score: 100
+    duration_minutes: 60
+    difficulty_ratio: {easy: 0.55, medium: 0.35, hard: 0.1}
+    sections:
+      - {title: "一、单项选择题", question_type: "single_choice", count: 23, score_per_question: 2.0}
+      - {title: "二、综合读图分析题", question_type: "material_analysis", count: 4, section_total_score: 54.0, is_grouped: true, sub_question_count_per_group: 4}
+
+  - id: tj_junior_geography_final
+    name: 天津初中地理期末试卷（学业水平标准100分制）
+    stage: junior
+    subject: 地理
+    exam_type: final
+    total_score: 100
+    duration_minutes: 60
+    difficulty_ratio: {easy: 0.55, medium: 0.35, hard: 0.1}
+    sections:
+      - {title: "一、单项选择题", question_type: "single_choice", count: 23, score_per_question: 2.0}
+      - {title: "二、综合读图分析题", question_type: "material_analysis", count: 4, section_total_score: 54.0, is_grouped: true, sub_question_count_per_group: 4}
+
+  # ==================== 高中阶段（语数外 150 分高考结构 + 选考 100 分等级考结构） ====================
+  # 高中语文
+  - id: tj_senior_chinese_unit
+    name: 天津高中语文单元测试卷（100分制）
+    stage: senior
+    subject: 语文
+    exam_type: unit
+    total_score: 100
+    duration_minutes: 60
+    difficulty_ratio: {easy: 0.55, medium: 0.35, hard: 0.1}
+    sections:
+      - {title: "一、语言文字运用", question_type: "single_choice", count: 4, score_per_question: 3.0}
+      - {title: "二、名篇名句默写", question_type: "fill_blank", count: 6, score_per_question: 1.0}
+      - {title: "三、古诗文阅读", question_type: "reading_comprehension", count: 1, section_total_score: 18.0, is_grouped: true, sub_question_count_per_group: 4}
+      - {title: "四、现代文阅读", question_type: "reading_comprehension", count: 1, section_total_score: 24.0, is_grouped: true, sub_question_count_per_group: 4}
+      - {title: "五、写作", question_type: "writing", count: 1, score_per_question: 40.0}
+
+  - id: tj_senior_chinese_monthly
+    name: 天津高中语文月度综合卷（120分制）
+    stage: senior
+    subject: 语文
+    exam_type: monthly
+    total_score: 120
+    duration_minutes: 90
+    difficulty_ratio: {easy: 0.45, medium: 0.4, hard: 0.15}
+    sections:
+      - {title: "一、语言文字运用", question_type: "single_choice", count: 4, score_per_question: 3.0}
+      - {title: "二、名篇名句默写", question_type: "fill_blank", count: 6, score_per_question: 1.0}
+      - {title: "三、古诗文阅读", question_type: "reading_comprehension", count: 2, section_total_score: 22.0, is_grouped: true, sub_question_count_per_group: 4}
+      - {title: "四、现代文阅读", question_type: "reading_comprehension", count: 2, section_total_score: 30.0, is_grouped: true, sub_question_count_per_group: 4}
+      - {title: "五、写作", question_type: "writing", count: 1, score_per_question: 50.0}
+
+  - id: tj_senior_chinese_midterm
+    name: 天津高中语文期中试卷（高考标准150分制）
+    stage: senior
+    subject: 语文
+    exam_type: midterm
+    total_score: 150
+    duration_minutes: 150
+    difficulty_ratio: {easy: 0.4, medium: 0.4, hard: 0.2}
+    sections:
+      - {title: "一、语言文字运用", question_type: "single_choice", count: 3, score_per_question: 3.0}
+      - {title: "二、信息类文本阅读", question_type: "reading_comprehension", count: 1, section_total_score: 9.0, is_grouped: true, sub_question_count_per_group: 3}
+      - {title: "三、文言文阅读与古诗词鉴赏", question_type: "reading_comprehension", count: 2, section_total_score: 24.0, is_grouped: true, sub_question_count_per_group: 5}
+      - {title: "四、名篇名句默写", question_type: "fill_blank", count: 6, score_per_question: 1.0}
+      - {title: "五、文学类文本阅读与语言综合表达", question_type: "reading_comprehension", count: 2, section_total_score: 42.0, is_grouped: true, sub_question_count_per_group: 4}
+      - {title: "六、写作", question_type: "writing", count: 1, score_per_question: 60.0}
+
+  - id: tj_senior_chinese_final
+    name: 天津高中语文期末试卷（高考标准150分制）
+    stage: senior
+    subject: 语文
+    exam_type: final
+    total_score: 150
+    duration_minutes: 150
+    difficulty_ratio: {easy: 0.4, medium: 0.4, hard: 0.2}
+    sections:
+      - {title: "一、语言文字运用", question_type: "single_choice", count: 3, score_per_question: 3.0}
+      - {title: "二、信息类文本阅读", question_type: "reading_comprehension", count: 1, section_total_score: 9.0, is_grouped: true, sub_question_count_per_group: 3}
+      - {title: "三、文言文阅读与古诗词鉴赏", question_type: "reading_comprehension", count: 2, section_total_score: 24.0, is_grouped: true, sub_question_count_per_group: 5}
+      - {title: "四、名篇名句默写", question_type: "fill_blank", count: 6, score_per_question: 1.0}
+      - {title: "五、文学类文本阅读与语言综合表达", question_type: "reading_comprehension", count: 2, section_total_score: 42.0, is_grouped: true, sub_question_count_per_group: 4}
+      - {title: "六、写作", question_type: "writing", count: 1, score_per_question: 60.0}
+
+  # 高中数学（期中/期末对齐天津高考 150 分：9×5 + 6×5 + 5解=75；单元 100 / 月考 120）
+  - id: tj_senior_math_unit
+    name: 天津高中数学单元测试卷（100分制）
+    stage: senior
+    subject: 数学
+    exam_type: unit
+    total_score: 100
+    duration_minutes: 60
+    difficulty_ratio: {easy: 0.55, medium: 0.3, hard: 0.15}
+    sections:
+      - {title: "一、选择题", question_type: "single_choice", count: 8, score_per_question: 5.0}
+      - {title: "二、填空题", question_type: "fill_blank", count: 4, score_per_question: 5.0}
+      - {title: "三、解答题", question_type: "short_answer", count: 3, section_total_score: 40.0}
+
+  - id: tj_senior_math_monthly
+    name: 天津高中数学月度综合卷（120分制）
+    stage: senior
+    subject: 数学
+    exam_type: monthly
+    total_score: 120
+    duration_minutes: 90
+    difficulty_ratio: {easy: 0.45, medium: 0.4, hard: 0.15}
+    sections:
+      - {title: "一、选择题", question_type: "single_choice", count: 8, score_per_question: 5.0}
+      - {title: "二、填空题", question_type: "fill_blank", count: 6, score_per_question: 5.0}
+      - {title: "三、解答题", question_type: "short_answer", count: 4, section_total_score: 50.0}
+
+  - id: tj_senior_math_midterm
+    name: 天津高中数学期中试卷（高考标准150分制）
+    stage: senior
+    subject: 数学
+    exam_type: midterm
+    total_score: 150
+    duration_minutes: 120
+    difficulty_ratio: {easy: 0.4, medium: 0.4, hard: 0.2}
+    sections:
+      - {title: "一、选择题", question_type: "single_choice", count: 9, score_per_question: 5.0, instructions: "9道单选题，每小题5分共45分"}
+      - {title: "二、填空题", question_type: "fill_blank", count: 6, score_per_question: 5.0, instructions: "6道填空题，每小题5分共30分"}
+      - {title: "三、解答题", question_type: "short_answer", count: 5, section_total_score: 75.0, instructions: "5道解答题合计75分（对齐天津高考第16-20题结构）"}
+
+  - id: tj_senior_math_final
+    name: 天津高中数学期末试卷（高考标准150分制）
+    stage: senior
+    subject: 数学
+    exam_type: final
+    total_score: 150
+    duration_minutes: 120
+    difficulty_ratio: {easy: 0.4, medium: 0.4, hard: 0.2}
+    sections:
+      - {title: "一、选择题", question_type: "single_choice", count: 9, score_per_question: 5.0, instructions: "9道单选题，每小题5分共45分"}
+      - {title: "二、填空题", question_type: "fill_blank", count: 6, score_per_question: 5.0, instructions: "6道填空题，每小题5分共30分"}
+      - {title: "三、解答题", question_type: "short_answer", count: 5, section_total_score: 75.0, instructions: "5道解答题合计75分（对齐天津高考第16-20题结构）"}
+
+  # 高中英语（外研版，期中/期末对齐天津高考 150 分含听力脚本大题）
+  - id: tj_senior_english_unit
+    name: 天津高中英语单元测试卷（外研版·100分制）
+    stage: senior
+    subject: 英语
+    exam_type: unit
+    total_score: 100
+    duration_minutes: 60
+    difficulty_ratio: {easy: 0.55, medium: 0.35, hard: 0.1}
+    sections:
+      - {title: "一、听力理解", question_type: "listening_choice", count: 2, section_total_score: 15.0, is_grouped: true, is_listening: true, sub_question_count_per_group: 5, instructions: "教师解析卷输出完整听力原文脚本，不生成音频"}
+      - {title: "二、单项填空", question_type: "single_choice", count: 15, score_per_question: 1.0}
+      - {title: "三、完形填空", question_type: "cloze", count: 1, section_total_score: 20.0, is_grouped: true, sub_question_count_per_group: 15}
+      - {title: "四、阅读理解", question_type: "reading_comprehension", count: 2, section_total_score: 25.0, is_grouped: true, sub_question_count_per_group: 5}
+      - {title: "五、书面表达", question_type: "writing", count: 1, score_per_question: 25.0}
+
+  - id: tj_senior_english_monthly
+    name: 天津高中英语月度综合卷（外研版·120分制）
+    stage: senior
+    subject: 英语
+    exam_type: monthly
+    total_score: 120
+    duration_minutes: 90
+    difficulty_ratio: {easy: 0.45, medium: 0.4, hard: 0.15}
+    sections:
+      - {title: "一、听力理解", question_type: "listening_choice", count: 3, section_total_score: 20.0, is_grouped: true, is_listening: true, sub_question_count_per_group: 5, instructions: "教师解析卷输出完整听力原文脚本，不生成音频"}
+      - {title: "二、单项填空", question_type: "single_choice", count: 15, score_per_question: 1.0}
+      - {title: "三、完形填空", question_type: "cloze", count: 1, section_total_score: 30.0, is_grouped: true, sub_question_count_per_group: 20}
+      - {title: "四、阅读理解", question_type: "reading_comprehension", count: 2, section_total_score: 25.0, is_grouped: true, sub_question_count_per_group: 5}
+      - {title: "五、阅读表达", question_type: "reading_comprehension", count: 1, section_total_score: 10.0, is_grouped: true, sub_question_count_per_group: 5}
+      - {title: "六、书面表达", question_type: "writing", count: 1, score_per_question: 20.0}
+
+  - id: tj_senior_english_midterm
+    name: 天津高中英语期中试卷（外研版·高考标准150分制）
+    stage: senior
+    subject: 英语
+    exam_type: midterm
+    total_score: 150
+    duration_minutes: 120
+    difficulty_ratio: {easy: 0.4, medium: 0.4, hard: 0.2}
+    sections:
+      - {title: "一、听力理解", question_type: "listening_choice", count: 3, section_total_score: 20.0, is_grouped: true, is_listening: true, sub_question_count_per_group: 5, instructions: "保留天津高考完整听力结构（共15小题20分），教师解析卷附完整听力原文脚本"}
+      - {title: "二、单项填空", question_type: "single_choice", count: 15, score_per_question: 1.0}
+      - {title: "三、完形填空", question_type: "cloze", count: 1, section_total_score: 30.0, is_grouped: true, sub_question_count_per_group: 20}
+      - {title: "四、阅读理解", question_type: "reading_comprehension", count: 4, section_total_score: 50.0, is_grouped: true, sub_question_count_per_group: 5}
+      - {title: "五、阅读表达", question_type: "reading_comprehension", count: 1, section_total_score: 10.0, is_grouped: true, sub_question_count_per_group: 5}
+      - {title: "六、书面表达", question_type: "writing", count: 1, score_per_question: 25.0}
+
+  - id: tj_senior_english_final
+    name: 天津高中英语期末试卷（外研版·高考标准150分制）
+    stage: senior
+    subject: 英语
+    exam_type: final
+    total_score: 150
+    duration_minutes: 120
+    difficulty_ratio: {easy: 0.4, medium: 0.4, hard: 0.2}
+    sections:
+      - {title: "一、听力理解", question_type: "listening_choice", count: 3, section_total_score: 20.0, is_grouped: true, is_listening: true, sub_question_count_per_group: 5, instructions: "保留天津高考完整听力结构（共15小题20分），教师解析卷附完整听力原文脚本"}
+      - {title: "二、单项填空", question_type: "single_choice", count: 15, score_per_question: 1.0}
+      - {title: "三、完形填空", question_type: "cloze", count: 1, section_total_score: 30.0, is_grouped: true, sub_question_count_per_group: 20}
+      - {title: "四、阅读理解", question_type: "reading_comprehension", count: 4, section_total_score: 50.0, is_grouped: true, sub_question_count_per_group: 5}
+      - {title: "五、阅读表达", question_type: "reading_comprehension", count: 1, section_total_score: 10.0, is_grouped: true, sub_question_count_per_group: 5}
+      - {title: "六、书面表达", question_type: "writing", count: 1, score_per_question: 25.0}
+
+  # 高中物理（100分等级考结构）
+  - id: tj_senior_physics_unit
+    name: 天津高中物理单元测试卷（100分制）
+    stage: senior
+    subject: 物理
+    exam_type: unit
+    total_score: 100
+    duration_minutes: 60
+    difficulty_ratio: {easy: 0.55, medium: 0.35, hard: 0.1}
+    sections:
+      - {title: "一、单项选择题", question_type: "single_choice", count: 5, score_per_question: 5.0}
+      - {title: "二、多项选择题", question_type: "multi_choice", count: 3, score_per_question: 5.0}
+      - {title: "三、实验与计算综合题", question_type: "experiment", count: 4, section_total_score: 60.0, is_grouped: true, sub_question_count_per_group: 3}
+
+  - id: tj_senior_physics_monthly
+    name: 天津高中物理月度综合卷（100分制）
+    stage: senior
+    subject: 物理
+    exam_type: monthly
+    total_score: 100
+    duration_minutes: 60
+    difficulty_ratio: {easy: 0.45, medium: 0.4, hard: 0.15}
+    sections:
+      - {title: "一、单项选择题", question_type: "single_choice", count: 5, score_per_question: 5.0}
+      - {title: "二、多项选择题", question_type: "multi_choice", count: 3, score_per_question: 5.0}
+      - {title: "三、实验与计算综合题", question_type: "experiment", count: 4, section_total_score: 60.0, is_grouped: true, sub_question_count_per_group: 3}
+
+  - id: tj_senior_physics_midterm
+    name: 天津高中物理期中试卷（等级考标准100分制）
+    stage: senior
+    subject: 物理
+    exam_type: midterm
+    total_score: 100
+    duration_minutes: 60
+    difficulty_ratio: {easy: 0.4, medium: 0.4, hard: 0.2}
+    sections:
+      - {title: "一、单项选择题", question_type: "single_choice", count: 5, score_per_question: 5.0}
+      - {title: "二、多项选择题", question_type: "multi_choice", count: 3, score_per_question: 5.0}
+      - {title: "三、实验与计算综合题", question_type: "experiment", count: 4, section_total_score: 60.0, is_grouped: true, sub_question_count_per_group: 3}
+
+  - id: tj_senior_physics_final
+    name: 天津高中物理期末试卷（等级考标准100分制）
+    stage: senior
+    subject: 物理
+    exam_type: final
+    total_score: 100
+    duration_minutes: 60
+    difficulty_ratio: {easy: 0.4, medium: 0.4, hard: 0.2}
+    sections:
+      - {title: "一、单项选择题", question_type: "single_choice", count: 5, score_per_question: 5.0}
+      - {title: "二、多项选择题", question_type: "multi_choice", count: 3, score_per_question: 5.0}
+      - {title: "三、实验与计算综合题", question_type: "experiment", count: 4, section_total_score: 60.0, is_grouped: true, sub_question_count_per_group: 3}
+
+  # 高中化学（100分等级考结构）
+  - id: tj_senior_chemistry_unit
+    name: 天津高中化学单元测试卷（100分制）
+    stage: senior
+    subject: 化学
+    exam_type: unit
+    total_score: 100
+    duration_minutes: 60
+    difficulty_ratio: {easy: 0.55, medium: 0.35, hard: 0.1}
+    sections:
+      - {title: "一、单项选择题", question_type: "single_choice", count: 12, score_per_question: 3.0}
+      - {title: "二、原理流程与实验综合题", question_type: "experiment", count: 4, section_total_score: 64.0, is_grouped: true, sub_question_count_per_group: 4}
+
+  - id: tj_senior_chemistry_monthly
+    name: 天津高中化学月度综合卷（100分制）
+    stage: senior
+    subject: 化学
+    exam_type: monthly
+    total_score: 100
+    duration_minutes: 60
+    difficulty_ratio: {easy: 0.45, medium: 0.4, hard: 0.15}
+    sections:
+      - {title: "一、单项选择题", question_type: "single_choice", count: 12, score_per_question: 3.0}
+      - {title: "二、原理流程与实验综合题", question_type: "experiment", count: 4, section_total_score: 64.0, is_grouped: true, sub_question_count_per_group: 4}
+
+  - id: tj_senior_chemistry_midterm
+    name: 天津高中化学期中试卷（等级考标准100分制）
+    stage: senior
+    subject: 化学
+    exam_type: midterm
+    total_score: 100
+    duration_minutes: 60
+    difficulty_ratio: {easy: 0.4, medium: 0.4, hard: 0.2}
+    sections:
+      - {title: "一、单项选择题", question_type: "single_choice", count: 12, score_per_question: 3.0}
+      - {title: "二、原理流程与实验综合题", question_type: "experiment", count: 4, section_total_score: 64.0, is_grouped: true, sub_question_count_per_group: 4}
+
+  - id: tj_senior_chemistry_final
+    name: 天津高中化学期末试卷（等级考标准100分制）
+    stage: senior
+    subject: 化学
+    exam_type: final
+    total_score: 100
+    duration_minutes: 60
+    difficulty_ratio: {easy: 0.4, medium: 0.4, hard: 0.2}
+    sections:
+      - {title: "一、单项选择题", question_type: "single_choice", count: 12, score_per_question: 3.0}
+      - {title: "二、原理流程与实验综合题", question_type: "experiment", count: 4, section_total_score: 64.0, is_grouped: true, sub_question_count_per_group: 4}
+
+  # 高中生物（100分等级考结构）
+  - id: tj_senior_biology_unit
+    name: 天津高中生物单元测试卷（100分制）
+    stage: senior
+    subject: 生物
+    exam_type: unit
+    total_score: 100
+    duration_minutes: 60
+    difficulty_ratio: {easy: 0.55, medium: 0.35, hard: 0.1}
+    sections:
+      - {title: "一、单项选择题", question_type: "single_choice", count: 12, score_per_question: 4.0}
+      - {title: "二、实验与综合分析题", question_type: "experiment", count: 5, section_total_score: 52.0, is_grouped: true, sub_question_count_per_group: 3}
+
+  - id: tj_senior_biology_monthly
+    name: 天津高中生物月度综合卷（100分制）
+    stage: senior
+    subject: 生物
+    exam_type: monthly
+    total_score: 100
+    duration_minutes: 60
+    difficulty_ratio: {easy: 0.45, medium: 0.4, hard: 0.15}
+    sections:
+      - {title: "一、单项选择题", question_type: "single_choice", count: 12, score_per_question: 4.0}
+      - {title: "二、实验与综合分析题", question_type: "experiment", count: 5, section_total_score: 52.0, is_grouped: true, sub_question_count_per_group: 3}
+
+  - id: tj_senior_biology_midterm
+    name: 天津高中生物期中试卷（等级考标准100分制）
+    stage: senior
+    subject: 生物
+    exam_type: midterm
+    total_score: 100
+    duration_minutes: 60
+    difficulty_ratio: {easy: 0.4, medium: 0.4, hard: 0.2}
+    sections:
+      - {title: "一、单项选择题", question_type: "single_choice", count: 12, score_per_question: 4.0}
+      - {title: "二、实验与综合分析题", question_type: "experiment", count: 5, section_total_score: 52.0, is_grouped: true, sub_question_count_per_group: 3}
+
+  - id: tj_senior_biology_final
+    name: 天津高中生物期末试卷（等级考标准100分制）
+    stage: senior
+    subject: 生物
+    exam_type: final
+    total_score: 100
+    duration_minutes: 60
+    difficulty_ratio: {easy: 0.4, medium: 0.4, hard: 0.2}
+    sections:
+      - {title: "一、单项选择题", question_type: "single_choice", count: 12, score_per_question: 4.0}
+      - {title: "二、实验与综合分析题", question_type: "experiment", count: 5, section_total_score: 52.0, is_grouped: true, sub_question_count_per_group: 3}
+
+  # 高中思想政治（100分等级考结构）
+  - id: tj_senior_politics_unit
+    name: 天津高中思想政治单元测试卷（100分制）
+    stage: senior
+    subject: 思想政治
+    exam_type: unit
+    total_score: 100
+    duration_minutes: 60
+    difficulty_ratio: {easy: 0.55, medium: 0.35, hard: 0.1}
+    sections:
+      - {title: "一、单项选择题", question_type: "single_choice", count: 15, score_per_question: 3.0}
+      - {title: "二、材料分析与论述题", question_type: "material_analysis", count: 4, section_total_score: 55.0, is_grouped: true, sub_question_count_per_group: 2}
+
+  - id: tj_senior_politics_monthly
+    name: 天津高中思想政治月度综合卷（100分制）
+    stage: senior
+    subject: 思想政治
+    exam_type: monthly
+    total_score: 100
+    duration_minutes: 60
+    difficulty_ratio: {easy: 0.45, medium: 0.4, hard: 0.15}
+    sections:
+      - {title: "一、单项选择题", question_type: "single_choice", count: 15, score_per_question: 3.0}
+      - {title: "二、材料分析与论述题", question_type: "material_analysis", count: 4, section_total_score: 55.0, is_grouped: true, sub_question_count_per_group: 2}
+
+  - id: tj_senior_politics_midterm
+    name: 天津高中思想政治期中试卷（等级考标准100分制）
+    stage: senior
+    subject: 思想政治
+    exam_type: midterm
+    total_score: 100
+    duration_minutes: 60
+    difficulty_ratio: {easy: 0.4, medium: 0.4, hard: 0.2}
+    sections:
+      - {title: "一、单项选择题", question_type: "single_choice", count: 15, score_per_question: 3.0}
+      - {title: "二、材料分析与论述题", question_type: "material_analysis", count: 4, section_total_score: 55.0, is_grouped: true, sub_question_count_per_group: 2}
+
+  - id: tj_senior_politics_final
+    name: 天津高中思想政治期末试卷（等级考标准100分制）
+    stage: senior
+    subject: 思想政治
+    exam_type: final
+    total_score: 100
+    duration_minutes: 60
+    difficulty_ratio: {easy: 0.4, medium: 0.4, hard: 0.2}
+    sections:
+      - {title: "一、单项选择题", question_type: "single_choice", count: 15, score_per_question: 3.0}
+      - {title: "二、材料分析与论述题", question_type: "material_analysis", count: 4, section_total_score: 55.0, is_grouped: true, sub_question_count_per_group: 2}
+
+  # 高中历史（100分等级考结构）
+  - id: tj_senior_history_unit
+    name: 天津高中历史单元测试卷（100分制）
+    stage: senior
+    subject: 历史
+    exam_type: unit
+    total_score: 100
+    duration_minutes: 60
+    difficulty_ratio: {easy: 0.55, medium: 0.35, hard: 0.1}
+    sections:
+      - {title: "一、单项选择题", question_type: "single_choice", count: 15, score_per_question: 3.0}
+      - {title: "二、材料解析与论述题", question_type: "material_analysis", count: 3, section_total_score: 55.0, is_grouped: true, sub_question_count_per_group: 3}
+
+  - id: tj_senior_history_monthly
+    name: 天津高中历史月度综合卷（100分制）
+    stage: senior
+    subject: 历史
+    exam_type: monthly
+    total_score: 100
+    duration_minutes: 60
+    difficulty_ratio: {easy: 0.45, medium: 0.4, hard: 0.15}
+    sections:
+      - {title: "一、单项选择题", question_type: "single_choice", count: 15, score_per_question: 3.0}
+      - {title: "二、材料解析与论述题", question_type: "material_analysis", count: 3, section_total_score: 55.0, is_grouped: true, sub_question_count_per_group: 3}
+
+  - id: tj_senior_history_midterm
+    name: 天津高中历史期中试卷（等级考标准100分制）
+    stage: senior
+    subject: 历史
+    exam_type: midterm
+    total_score: 100
+    duration_minutes: 60
+    difficulty_ratio: {easy: 0.4, medium: 0.4, hard: 0.2}
+    sections:
+      - {title: "一、单项选择题", question_type: "single_choice", count: 15, score_per_question: 3.0}
+      - {title: "二、材料解析与论述题", question_type: "material_analysis", count: 3, section_total_score: 55.0, is_grouped: true, sub_question_count_per_group: 3}
+
+  - id: tj_senior_history_final
+    name: 天津高中历史期末试卷（等级考标准100分制）
+    stage: senior
+    subject: 历史
+    exam_type: final
+    total_score: 100
+    duration_minutes: 60
+    difficulty_ratio: {easy: 0.4, medium: 0.4, hard: 0.2}
+    sections:
+      - {title: "一、单项选择题", question_type: "single_choice", count: 15, score_per_question: 3.0}
+      - {title: "二、材料解析与论述题", question_type: "material_analysis", count: 3, section_total_score: 55.0, is_grouped: true, sub_question_count_per_group: 3}
+
+  # 高中地理（100分等级考结构）
+  - id: tj_senior_geography_unit
+    name: 天津高中地理单元测试卷（100分制）
+    stage: senior
+    subject: 地理
+    exam_type: unit
+    total_score: 100
+    duration_minutes: 60
+    difficulty_ratio: {easy: 0.55, medium: 0.35, hard: 0.1}
+    sections:
+      - {title: "一、单项选择题", question_type: "single_choice", count: 15, score_per_question: 3.0}
+      - {title: "二、区域综合读图分析题", question_type: "material_analysis", count: 3, section_total_score: 55.0, is_grouped: true, sub_question_count_per_group: 3}
+
+  - id: tj_senior_geography_monthly
+    name: 天津高中地理月度综合卷（100分制）
+    stage: senior
+    subject: 地理
+    exam_type: monthly
+    total_score: 100
+    duration_minutes: 60
+    difficulty_ratio: {easy: 0.45, medium: 0.4, hard: 0.15}
+    sections:
+      - {title: "一、单项选择题", question_type: "single_choice", count: 15, score_per_question: 3.0}
+      - {title: "二、区域综合读图分析题", question_type: "material_analysis", count: 3, section_total_score: 55.0, is_grouped: true, sub_question_count_per_group: 3}
+
+  - id: tj_senior_geography_midterm
+    name: 天津高中地理期中试卷（等级考标准100分制）
+    stage: senior
+    subject: 地理
+    exam_type: midterm
+    total_score: 100
+    duration_minutes: 60
+    difficulty_ratio: {easy: 0.4, medium: 0.4, hard: 0.2}
+    sections:
+      - {title: "一、单项选择题", question_type: "single_choice", count: 15, score_per_question: 3.0}
+      - {title: "二、区域综合读图分析题", question_type: "material_analysis", count: 3, section_total_score: 55.0, is_grouped: true, sub_question_count_per_group: 3}
+
+  - id: tj_senior_geography_final
+    name: 天津高中地理期末试卷（等级考标准100分制）
+    stage: senior
+    subject: 地理
+    exam_type: final
+    total_score: 100
+    duration_minutes: 60
+    difficulty_ratio: {easy: 0.4, medium: 0.4, hard: 0.2}
+    sections:
+      - {title: "一、单项选择题", question_type: "single_choice", count: 15, score_per_question: 3.0}
+      - {title: "二、区域综合读图分析题", question_type: "material_analysis", count: 3, section_total_score: 55.0, is_grouped: true, sub_question_count_per_group: 3}

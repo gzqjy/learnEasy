@@ -1,0 +1,1199 @@
+# 天津全学段（小学/初中/高中）教材版本映射只读出厂基线
+# 注意：本文件为系统出厂只读基线，Web 端所有修改与区县定制均写入 SQLite tianjin_version_overrides 表，绝不修改本文件。
+
+schema_version: 1
+
+entries:
+  # ==================== 小学阶段（1-6 年级） ====================
+  # 语文（统编版，1-6 年级上/下册）
+  - stage: primary
+    grade: "1"
+    term: "上册"
+    subject: "语文"
+    publisher_version: "统编版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["小学", "语文", "一年级", "上册", "统编版", "部编版", "人民教育出版社"]
+    notes: "天津小学一年级语文上册（2024 修订统编版）"
+  - stage: primary
+    grade: "1"
+    term: "下册"
+    subject: "语文"
+    publisher_version: "统编版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["小学", "语文", "一年级", "下册", "统编版", "部编版", "人民教育出版社"]
+    notes: "天津小学一年级语文下册（统编版）"
+  - stage: primary
+    grade: "2"
+    term: "上册"
+    subject: "语文"
+    publisher_version: "统编版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["小学", "语文", "二年级", "上册", "统编版", "部编版", "人民教育出版社"]
+  - stage: primary
+    grade: "2"
+    term: "下册"
+    subject: "语文"
+    publisher_version: "统编版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["小学", "语文", "二年级", "下册", "统编版", "部编版", "人民教育出版社"]
+  - stage: primary
+    grade: "3"
+    term: "上册"
+    subject: "语文"
+    publisher_version: "统编版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["小学", "语文", "三年级", "上册", "统编版", "部编版", "人民教育出版社"]
+  - stage: primary
+    grade: "3"
+    term: "下册"
+    subject: "语文"
+    publisher_version: "统编版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["小学", "语文", "三年级", "下册", "统编版", "部编版", "人民教育出版社"]
+  - stage: primary
+    grade: "4"
+    term: "上册"
+    subject: "语文"
+    publisher_version: "统编版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["小学", "语文", "四年级", "上册", "统编版", "部编版", "人民教育出版社"]
+  - stage: primary
+    grade: "4"
+    term: "下册"
+    subject: "语文"
+    publisher_version: "统编版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["小学", "语文", "四年级", "下册", "统编版", "部编版", "人民教育出版社"]
+  - stage: primary
+    grade: "5"
+    term: "上册"
+    subject: "语文"
+    publisher_version: "统编版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["小学", "语文", "五年级", "上册", "统编版", "部编版", "人民教育出版社"]
+  - stage: primary
+    grade: "5"
+    term: "下册"
+    subject: "语文"
+    publisher_version: "统编版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["小学", "语文", "五年级", "下册", "统编版", "部编版", "人民教育出版社"]
+  - stage: primary
+    grade: "6"
+    term: "上册"
+    subject: "语文"
+    publisher_version: "统编版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["小学", "语文", "六年级", "上册", "统编版", "部编版", "人民教育出版社"]
+  - stage: primary
+    grade: "6"
+    term: "下册"
+    subject: "语文"
+    publisher_version: "统编版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["小学", "语文", "六年级", "下册", "统编版", "部编版", "人民教育出版社"]
+
+  # 数学（人教版，1-6 年级上/下册）
+  - stage: primary
+    grade: "1"
+    term: "上册"
+    subject: "数学"
+    publisher_version: "人教版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["小学", "数学", "一年级", "上册", "人教版", "人民教育出版社"]
+  - stage: primary
+    grade: "1"
+    term: "下册"
+    subject: "数学"
+    publisher_version: "人教版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["小学", "数学", "一年级", "下册", "人教版", "人民教育出版社"]
+  - stage: primary
+    grade: "2"
+    term: "上册"
+    subject: "数学"
+    publisher_version: "人教版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["小学", "数学", "二年级", "上册", "人教版", "人民教育出版社"]
+  - stage: primary
+    grade: "2"
+    term: "下册"
+    subject: "数学"
+    publisher_version: "人教版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["小学", "数学", "二年级", "下册", "人教版", "人民教育出版社"]
+  - stage: primary
+    grade: "3"
+    term: "上册"
+    subject: "数学"
+    publisher_version: "人教版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["小学", "数学", "三年级", "上册", "人教版", "人民教育出版社"]
+  - stage: primary
+    grade: "3"
+    term: "下册"
+    subject: "数学"
+    publisher_version: "人教版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["小学", "数学", "三年级", "下册", "人教版", "人民教育出版社"]
+  - stage: primary
+    grade: "4"
+    term: "上册"
+    subject: "数学"
+    publisher_version: "人教版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["小学", "数学", "四年级", "上册", "人教版", "人民教育出版社"]
+  - stage: primary
+    grade: "4"
+    term: "下册"
+    subject: "数学"
+    publisher_version: "人教版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["小学", "数学", "四年级", "下册", "人教版", "人民教育出版社"]
+  - stage: primary
+    grade: "5"
+    term: "上册"
+    subject: "数学"
+    publisher_version: "人教版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["小学", "数学", "五年级", "上册", "人教版", "人民教育出版社"]
+  - stage: primary
+    grade: "5"
+    term: "下册"
+    subject: "数学"
+    publisher_version: "人教版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["小学", "数学", "五年级", "下册", "人教版", "人民教育出版社"]
+  - stage: primary
+    grade: "6"
+    term: "上册"
+    subject: "数学"
+    publisher_version: "人教版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["小学", "数学", "六年级", "上册", "人教版", "人民教育出版社"]
+  - stage: primary
+    grade: "6"
+    term: "下册"
+    subject: "数学"
+    publisher_version: "人教版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["小学", "数学", "六年级", "下册", "人教版", "人民教育出版社"]
+
+  # 英语（人教精通版，天津小学 3-6 年级三年级起点主流版本）
+  - stage: primary
+    grade: "3"
+    term: "上册"
+    subject: "英语"
+    publisher_version: "人教精通版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["小学", "英语", "三年级", "上册", "人教精通版", "精通", "三年级起点", "人民教育出版社"]
+    notes: "天津小学主流采用三年级起点人教精通版英语"
+  - stage: primary
+    grade: "3"
+    term: "下册"
+    subject: "英语"
+    publisher_version: "人教精通版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["小学", "英语", "三年级", "下册", "人教精通版", "精通", "三年级起点", "人民教育出版社"]
+  - stage: primary
+    grade: "4"
+    term: "上册"
+    subject: "英语"
+    publisher_version: "人教精通版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["小学", "英语", "四年级", "上册", "人教精通版", "精通", "三年级起点", "人民教育出版社"]
+  - stage: primary
+    grade: "4"
+    term: "下册"
+    subject: "英语"
+    publisher_version: "人教精通版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["小学", "英语", "四年级", "下册", "人教精通版", "精通", "三年级起点", "人民教育出版社"]
+  - stage: primary
+    grade: "5"
+    term: "上册"
+    subject: "英语"
+    publisher_version: "人教精通版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["小学", "英语", "五年级", "上册", "人教精通版", "精通", "三年级起点", "人民教育出版社"]
+  - stage: primary
+    grade: "5"
+    term: "下册"
+    subject: "英语"
+    publisher_version: "人教精通版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["小学", "英语", "五年级", "下册", "人教精通版", "精通", "三年级起点", "人民教育出版社"]
+  - stage: primary
+    grade: "6"
+    term: "上册"
+    subject: "英语"
+    publisher_version: "人教精通版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["小学", "英语", "六年级", "上册", "人教精通版", "精通", "三年级起点", "人民教育出版社"]
+  - stage: primary
+    grade: "6"
+    term: "下册"
+    subject: "英语"
+    publisher_version: "人教精通版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["小学", "英语", "六年级", "下册", "人教精通版", "精通", "三年级起点", "人民教育出版社"]
+
+  # 道德与法治（统编版，1-6 年级上/下册）
+  - stage: primary
+    grade: "1"
+    term: "上册"
+    subject: "道德与法治"
+    publisher_version: "统编版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["小学", "道德与法治", "一年级", "上册", "统编版", "部编版", "人民教育出版社"]
+  - stage: primary
+    grade: "1"
+    term: "下册"
+    subject: "道德与法治"
+    publisher_version: "统编版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["小学", "道德与法治", "一年级", "下册", "统编版", "部编版", "人民教育出版社"]
+  - stage: primary
+    grade: "2"
+    term: "上册"
+    subject: "道德与法治"
+    publisher_version: "统编版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["小学", "道德与法治", "二年级", "上册", "统编版", "部编版", "人民教育出版社"]
+  - stage: primary
+    grade: "2"
+    term: "下册"
+    subject: "道德与法治"
+    publisher_version: "统编版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["小学", "道德与法治", "二年级", "下册", "统编版", "部编版", "人民教育出版社"]
+  - stage: primary
+    grade: "3"
+    term: "上册"
+    subject: "道德与法治"
+    publisher_version: "统编版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["小学", "道德与法治", "三年级", "上册", "统编版", "部编版", "人民教育出版社"]
+  - stage: primary
+    grade: "3"
+    term: "下册"
+    subject: "道德与法治"
+    publisher_version: "统编版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["小学", "道德与法治", "三年级", "下册", "统编版", "部编版", "人民教育出版社"]
+  - stage: primary
+    grade: "4"
+    term: "上册"
+    subject: "道德与法治"
+    publisher_version: "统编版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["小学", "道德与法治", "四年级", "上册", "统编版", "部编版", "人民教育出版社"]
+  - stage: primary
+    grade: "4"
+    term: "下册"
+    subject: "道德与法治"
+    publisher_version: "统编版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["小学", "道德与法治", "四年级", "下册", "统编版", "部编版", "人民教育出版社"]
+  - stage: primary
+    grade: "5"
+    term: "上册"
+    subject: "道德与法治"
+    publisher_version: "统编版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["小学", "道德与法治", "五年级", "上册", "统编版", "部编版", "人民教育出版社"]
+  - stage: primary
+    grade: "5"
+    term: "下册"
+    subject: "道德与法治"
+    publisher_version: "统编版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["小学", "道德与法治", "五年级", "下册", "统编版", "部编版", "人民教育出版社"]
+  - stage: primary
+    grade: "6"
+    term: "上册"
+    subject: "道德与法治"
+    publisher_version: "统编版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["小学", "道德与法治", "六年级", "上册", "统编版", "部编版", "人民教育出版社"]
+  - stage: primary
+    grade: "6"
+    term: "下册"
+    subject: "道德与法治"
+    publisher_version: "统编版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["小学", "道德与法治", "六年级", "下册", "统编版", "部编版", "人民教育出版社"]
+
+  # 科学（教科版，1-6 年级上/下册）
+  - stage: primary
+    grade: "1"
+    term: "上册"
+    subject: "科学"
+    publisher_version: "教科版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["小学", "科学", "一年级", "上册", "教科版", "教育科学出版社"]
+  - stage: primary
+    grade: "1"
+    term: "下册"
+    subject: "科学"
+    publisher_version: "教科版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["小学", "科学", "一年级", "下册", "教科版", "教育科学出版社"]
+  - stage: primary
+    grade: "2"
+    term: "上册"
+    subject: "科学"
+    publisher_version: "教科版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["小学", "科学", "二年级", "上册", "教科版", "教育科学出版社"]
+  - stage: primary
+    grade: "2"
+    term: "下册"
+    subject: "科学"
+    publisher_version: "教科版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["小学", "科学", "二年级", "下册", "教科版", "教育科学出版社"]
+  - stage: primary
+    grade: "3"
+    term: "上册"
+    subject: "科学"
+    publisher_version: "教科版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["小学", "科学", "三年级", "上册", "教科版", "教育科学出版社"]
+  - stage: primary
+    grade: "3"
+    term: "下册"
+    subject: "科学"
+    publisher_version: "教科版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["小学", "科学", "三年级", "下册", "教科版", "教育科学出版社"]
+  - stage: primary
+    grade: "4"
+    term: "上册"
+    subject: "科学"
+    publisher_version: "教科版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["小学", "科学", "四年级", "上册", "教科版", "教育科学出版社"]
+  - stage: primary
+    grade: "4"
+    term: "下册"
+    subject: "科学"
+    publisher_version: "教科版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["小学", "科学", "四年级", "下册", "教科版", "教育科学出版社"]
+  - stage: primary
+    grade: "5"
+    term: "上册"
+    subject: "科学"
+    publisher_version: "教科版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["小学", "科学", "五年级", "上册", "教科版", "教育科学出版社"]
+  - stage: primary
+    grade: "5"
+    term: "下册"
+    subject: "科学"
+    publisher_version: "教科版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["小学", "科学", "五年级", "下册", "教科版", "教育科学出版社"]
+  - stage: primary
+    grade: "6"
+    term: "上册"
+    subject: "科学"
+    publisher_version: "教科版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["小学", "科学", "六年级", "上册", "教科版", "教育科学出版社"]
+  - stage: primary
+    grade: "6"
+    term: "下册"
+    subject: "科学"
+    publisher_version: "教科版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["小学", "科学", "六年级", "下册", "教科版", "教育科学出版社"]
+
+  # ==================== 初中阶段（7-9 年级） ====================
+  # 语文（统编版，7-9 年级上/下册）
+  - stage: junior
+    grade: "7"
+    term: "上册"
+    subject: "语文"
+    publisher_version: "统编版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["初中", "语文", "七年级", "上册", "统编版", "部编版", "人民教育出版社"]
+  - stage: junior
+    grade: "7"
+    term: "下册"
+    subject: "语文"
+    publisher_version: "统编版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["初中", "语文", "七年级", "下册", "统编版", "部编版", "人民教育出版社"]
+  - stage: junior
+    grade: "8"
+    term: "上册"
+    subject: "语文"
+    publisher_version: "统编版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["初中", "语文", "八年级", "上册", "统编版", "部编版", "人民教育出版社"]
+  - stage: junior
+    grade: "8"
+    term: "下册"
+    subject: "语文"
+    publisher_version: "统编版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["初中", "语文", "八年级", "下册", "统编版", "部编版", "人民教育出版社"]
+  - stage: junior
+    grade: "9"
+    term: "上册"
+    subject: "语文"
+    publisher_version: "统编版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["初中", "语文", "九年级", "上册", "统编版", "部编版", "人民教育出版社"]
+  - stage: junior
+    grade: "9"
+    term: "下册"
+    subject: "语文"
+    publisher_version: "统编版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["初中", "语文", "九年级", "下册", "统编版", "部编版", "人民教育出版社"]
+
+  # 数学（人教版，7-9 年级上/下册）
+  - stage: junior
+    grade: "7"
+    term: "上册"
+    subject: "数学"
+    publisher_version: "人教版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["初中", "数学", "七年级", "上册", "人教版", "人民教育出版社"]
+  - stage: junior
+    grade: "7"
+    term: "下册"
+    subject: "数学"
+    publisher_version: "人教版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["初中", "数学", "七年级", "下册", "人教版", "人民教育出版社"]
+  - stage: junior
+    grade: "8"
+    term: "上册"
+    subject: "数学"
+    publisher_version: "人教版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["初中", "数学", "八年级", "上册", "人教版", "人民教育出版社"]
+  - stage: junior
+    grade: "8"
+    term: "下册"
+    subject: "数学"
+    publisher_version: "人教版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["初中", "数学", "八年级", "下册", "人教版", "人民教育出版社"]
+  - stage: junior
+    grade: "9"
+    term: "上册"
+    subject: "数学"
+    publisher_version: "人教版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["初中", "数学", "九年级", "上册", "人教版", "人民教育出版社"]
+  - stage: junior
+    grade: "9"
+    term: "下册"
+    subject: "数学"
+    publisher_version: "人教版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["初中", "数学", "九年级", "下册", "人教版", "人民教育出版社"]
+
+  # 英语（外研版，天津初中主流版本，7-9 年级上/下册）
+  - stage: junior
+    grade: "7"
+    term: "上册"
+    subject: "英语"
+    publisher_version: "外研版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["初中", "英语", "七年级", "上册", "外研版", "外语教学与研究出版社"]
+    notes: "天津初中主流使用外研版英语（含 2024 新课标七上修订版）"
+  - stage: junior
+    grade: "7"
+    term: "下册"
+    subject: "英语"
+    publisher_version: "外研版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["初中", "英语", "七年级", "下册", "外研版", "外语教学与研究出版社"]
+  - stage: junior
+    grade: "8"
+    term: "上册"
+    subject: "英语"
+    publisher_version: "外研版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["初中", "英语", "八年级", "上册", "外研版", "外语教学与研究出版社"]
+  - stage: junior
+    grade: "8"
+    term: "下册"
+    subject: "英语"
+    publisher_version: "外研版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["初中", "英语", "八年级", "下册", "外研版", "外语教学与研究出版社"]
+  - stage: junior
+    grade: "9"
+    term: "上册"
+    subject: "英语"
+    publisher_version: "外研版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["初中", "英语", "九年级", "上册", "外研版", "外语教学与研究出版社"]
+  - stage: junior
+    grade: "9"
+    term: "下册"
+    subject: "英语"
+    publisher_version: "外研版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["初中", "英语", "九年级", "下册", "外研版", "外语教学与研究出版社"]
+
+  # 道德与法治（统编版，7-9 年级上/下册）
+  - stage: junior
+    grade: "7"
+    term: "上册"
+    subject: "道德与法治"
+    publisher_version: "统编版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["初中", "道德与法治", "七年级", "上册", "统编版", "部编版", "人民教育出版社"]
+  - stage: junior
+    grade: "7"
+    term: "下册"
+    subject: "道德与法治"
+    publisher_version: "统编版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["初中", "道德与法治", "七年级", "下册", "统编版", "部编版", "人民教育出版社"]
+  - stage: junior
+    grade: "8"
+    term: "上册"
+    subject: "道德与法治"
+    publisher_version: "统编版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["初中", "道德与法治", "八年级", "上册", "统编版", "部编版", "人民教育出版社"]
+  - stage: junior
+    grade: "8"
+    term: "下册"
+    subject: "道德与法治"
+    publisher_version: "统编版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["初中", "道德与法治", "八年级", "下册", "统编版", "部编版", "人民教育出版社"]
+  - stage: junior
+    grade: "9"
+    term: "上册"
+    subject: "道德与法治"
+    publisher_version: "统编版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["初中", "道德与法治", "九年级", "上册", "统编版", "部编版", "人民教育出版社"]
+  - stage: junior
+    grade: "9"
+    term: "下册"
+    subject: "道德与法治"
+    publisher_version: "统编版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["初中", "道德与法治", "九年级", "下册", "统编版", "部编版", "人民教育出版社"]
+
+  # 历史（统编版，7-9 年级上/下册）
+  - stage: junior
+    grade: "7"
+    term: "上册"
+    subject: "历史"
+    publisher_version: "统编版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["初中", "历史", "七年级", "上册", "统编版", "部编版", "人民教育出版社"]
+  - stage: junior
+    grade: "7"
+    term: "下册"
+    subject: "历史"
+    publisher_version: "统编版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["初中", "历史", "七年级", "下册", "统编版", "部编版", "人民教育出版社"]
+  - stage: junior
+    grade: "8"
+    term: "上册"
+    subject: "历史"
+    publisher_version: "统编版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["初中", "历史", "八年级", "上册", "统编版", "部编版", "人民教育出版社"]
+  - stage: junior
+    grade: "8"
+    term: "下册"
+    subject: "历史"
+    publisher_version: "统编版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["初中", "历史", "八年级", "下册", "统编版", "部编版", "人民教育出版社"]
+  - stage: junior
+    grade: "9"
+    term: "上册"
+    subject: "历史"
+    publisher_version: "统编版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["初中", "历史", "九年级", "上册", "统编版", "部编版", "人民教育出版社"]
+  - stage: junior
+    grade: "9"
+    term: "下册"
+    subject: "历史"
+    publisher_version: "统编版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["初中", "历史", "九年级", "下册", "统编版", "部编版", "人民教育出版社"]
+
+  # 地理（人教版，7-8 年级上/下册）
+  - stage: junior
+    grade: "7"
+    term: "上册"
+    subject: "地理"
+    publisher_version: "人教版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["初中", "地理", "七年级", "上册", "人教版", "人民教育出版社"]
+  - stage: junior
+    grade: "7"
+    term: "下册"
+    subject: "地理"
+    publisher_version: "人教版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["初中", "地理", "七年级", "下册", "人教版", "人民教育出版社"]
+  - stage: junior
+    grade: "8"
+    term: "上册"
+    subject: "地理"
+    publisher_version: "人教版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["初中", "地理", "八年级", "上册", "人教版", "人民教育出版社"]
+  - stage: junior
+    grade: "8"
+    term: "下册"
+    subject: "地理"
+    publisher_version: "人教版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["初中", "地理", "八年级", "下册", "人教版", "人民教育出版社"]
+
+  # 生物（人教版，7-8 年级上/下册）
+  - stage: junior
+    grade: "7"
+    term: "上册"
+    subject: "生物"
+    publisher_version: "人教版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["初中", "生物学", "生物", "七年级", "上册", "人教版", "人民教育出版社"]
+  - stage: junior
+    grade: "7"
+    term: "下册"
+    subject: "生物"
+    publisher_version: "人教版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["初中", "生物学", "生物", "七年级", "下册", "人教版", "人民教育出版社"]
+  - stage: junior
+    grade: "8"
+    term: "上册"
+    subject: "生物"
+    publisher_version: "人教版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["初中", "生物学", "生物", "八年级", "上册", "人教版", "人民教育出版社"]
+  - stage: junior
+    grade: "8"
+    term: "下册"
+    subject: "生物"
+    publisher_version: "人教版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["初中", "生物学", "生物", "八年级", "下册", "人教版", "人民教育出版社"]
+
+  # 物理（人教版，8-9 年级上/下册或九年级全一册）
+  - stage: junior
+    grade: "8"
+    term: "上册"
+    subject: "物理"
+    publisher_version: "人教版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["初中", "物理", "八年级", "上册", "人教版", "人民教育出版社"]
+  - stage: junior
+    grade: "8"
+    term: "下册"
+    subject: "物理"
+    publisher_version: "人教版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["初中", "物理", "八年级", "下册", "人教版", "人民教育出版社"]
+  - stage: junior
+    grade: "9"
+    term: "上册"
+    subject: "物理"
+    publisher_version: "人教版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["初中", "物理", "九年级", "全一册", "上册", "人教版", "人民教育出版社"]
+  - stage: junior
+    grade: "9"
+    term: "下册"
+    subject: "物理"
+    publisher_version: "人教版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["初中", "物理", "九年级", "全一册", "下册", "人教版", "人民教育出版社"]
+
+  # 化学（人教版，9 年级上/下册）
+  - stage: junior
+    grade: "9"
+    term: "上册"
+    subject: "化学"
+    publisher_version: "人教版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["初中", "化学", "九年级", "上册", "人教版", "人民教育出版社"]
+  - stage: junior
+    grade: "9"
+    term: "下册"
+    subject: "化学"
+    publisher_version: "人教版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["初中", "化学", "九年级", "下册", "人教版", "人民教育出版社"]
+
+  # ==================== 高中阶段（高一 - 高三，必修 + 选择性必修） ====================
+  # 语文（统编版）
+  - stage: senior
+    grade: "高一"
+    term: "必修上册"
+    subject: "语文"
+    publisher_version: "统编版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["高中", "语文", "必修上册", "统编版", "部编版", "人民教育出版社"]
+  - stage: senior
+    grade: "高一"
+    term: "必修下册"
+    subject: "语文"
+    publisher_version: "统编版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["高中", "语文", "必修下册", "统编版", "部编版", "人民教育出版社"]
+  - stage: senior
+    grade: "高二"
+    term: "选择性必修上册"
+    subject: "语文"
+    publisher_version: "统编版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["高中", "语文", "选择性必修上册", "统编版", "部编版", "人民教育出版社"]
+  - stage: senior
+    grade: "高二"
+    term: "选择性必修中册"
+    subject: "语文"
+    publisher_version: "统编版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["高中", "语文", "选择性必修中册", "统编版", "部编版", "人民教育出版社"]
+  - stage: senior
+    grade: "高三"
+    term: "选择性必修下册"
+    subject: "语文"
+    publisher_version: "统编版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["高中", "语文", "选择性必修下册", "统编版", "部编版", "人民教育出版社"]
+
+  # 数学（人教A版）
+  - stage: senior
+    grade: "高一"
+    term: "必修第一册"
+    subject: "数学"
+    publisher_version: "人教A版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["高中", "数学", "必修第一册", "人教A版", "A版", "人民教育出版社"]
+    notes: "天津高中数学全市统一采用人教A版"
+  - stage: senior
+    grade: "高一"
+    term: "必修第二册"
+    subject: "数学"
+    publisher_version: "人教A版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["高中", "数学", "必修第二册", "人教A版", "A版", "人民教育出版社"]
+  - stage: senior
+    grade: "高二"
+    term: "选择性必修第一册"
+    subject: "数学"
+    publisher_version: "人教A版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["高中", "数学", "选择性必修第一册", "人教A版", "A版", "人民教育出版社"]
+  - stage: senior
+    grade: "高二"
+    term: "选择性必修第二册"
+    subject: "数学"
+    publisher_version: "人教A版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["高中", "数学", "选择性必修第二册", "人教A版", "A版", "人民教育出版社"]
+  - stage: senior
+    grade: "高三"
+    term: "选择性必修第三册"
+    subject: "数学"
+    publisher_version: "人教A版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["高中", "数学", "选择性必修第三册", "人教A版", "A版", "人民教育出版社"]
+
+  # 英语（外研版）
+  - stage: senior
+    grade: "高一"
+    term: "必修第一册"
+    subject: "英语"
+    publisher_version: "外研版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["高中", "英语", "必修第一册", "外研版", "外语教学与研究出版社"]
+  - stage: senior
+    grade: "高一"
+    term: "必修第二册"
+    subject: "英语"
+    publisher_version: "外研版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["高中", "英语", "必修第二册", "外研版", "外语教学与研究出版社"]
+  - stage: senior
+    grade: "高一"
+    term: "必修第三册"
+    subject: "英语"
+    publisher_version: "外研版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["高中", "英语", "必修第三册", "外研版", "外语教学与研究出版社"]
+  - stage: senior
+    grade: "高二"
+    term: "选择性必修第一册"
+    subject: "英语"
+    publisher_version: "外研版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["高中", "英语", "选择性必修第一册", "外研版", "外语教学与研究出版社"]
+  - stage: senior
+    grade: "高二"
+    term: "选择性必修第二册"
+    subject: "英语"
+    publisher_version: "外研版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["高中", "英语", "选择性必修第二册", "外研版", "外语教学与研究出版社"]
+  - stage: senior
+    grade: "高三"
+    term: "选择性必修第三册"
+    subject: "英语"
+    publisher_version: "外研版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["高中", "英语", "选择性必修第三册", "外研版", "外语教学与研究出版社"]
+  - stage: senior
+    grade: "高三"
+    term: "选择性必修第四册"
+    subject: "英语"
+    publisher_version: "外研版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["高中", "英语", "选择性必修第四册", "外研版", "外语教学与研究出版社"]
+
+  # 物理（人教版）
+  - stage: senior
+    grade: "高一"
+    term: "必修第一册"
+    subject: "物理"
+    publisher_version: "人教版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["高中", "物理", "必修第一册", "人教版", "人民教育出版社"]
+  - stage: senior
+    grade: "高一"
+    term: "必修第二册"
+    subject: "物理"
+    publisher_version: "人教版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["高中", "物理", "必修第二册", "人教版", "人民教育出版社"]
+  - stage: senior
+    grade: "高二"
+    term: "必修第三册"
+    subject: "物理"
+    publisher_version: "人教版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["高中", "物理", "必修第三册", "人教版", "人民教育出版社"]
+  - stage: senior
+    grade: "高二"
+    term: "选择性必修第一册"
+    subject: "物理"
+    publisher_version: "人教版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["高中", "物理", "选择性必修第一册", "人教版", "人民教育出版社"]
+  - stage: senior
+    grade: "高二"
+    term: "选择性必修第二册"
+    subject: "物理"
+    publisher_version: "人教版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["高中", "物理", "选择性必修第二册", "人教版", "人民教育出版社"]
+  - stage: senior
+    grade: "高三"
+    term: "选择性必修第三册"
+    subject: "物理"
+    publisher_version: "人教版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["高中", "物理", "选择性必修第三册", "人教版", "人民教育出版社"]
+
+  # 化学（人教版）
+  - stage: senior
+    grade: "高一"
+    term: "必修第一册"
+    subject: "化学"
+    publisher_version: "人教版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["高中", "化学", "必修第一册", "人教版", "人民教育出版社"]
+  - stage: senior
+    grade: "高一"
+    term: "必修第二册"
+    subject: "化学"
+    publisher_version: "人教版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["高中", "化学", "必修第二册", "人教版", "人民教育出版社"]
+  - stage: senior
+    grade: "高二"
+    term: "选择性必修1"
+    subject: "化学"
+    publisher_version: "人教版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["高中", "化学", "选择性必修1", "化学反应原理", "人教版", "人民教育出版社"]
+  - stage: senior
+    grade: "高二"
+    term: "选择性必修2"
+    subject: "化学"
+    publisher_version: "人教版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["高中", "化学", "选择性必修2", "物质结构与性质", "人教版", "人民教育出版社"]
+  - stage: senior
+    grade: "高三"
+    term: "选择性必修3"
+    subject: "化学"
+    publisher_version: "人教版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["高中", "化学", "选择性必修3", "有机化学基础", "人教版", "人民教育出版社"]
+
+  # 生物（人教版）
+  - stage: senior
+    grade: "高一"
+    term: "必修1"
+    subject: "生物"
+    publisher_version: "人教版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["高中", "生物学", "生物", "必修1", "分子与细胞", "人教版", "人民教育出版社"]
+  - stage: senior
+    grade: "高一"
+    term: "必修2"
+    subject: "生物"
+    publisher_version: "人教版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["高中", "生物学", "生物", "必修2", "遗传与进化", "人教版", "人民教育出版社"]
+  - stage: senior
+    grade: "高二"
+    term: "选择性必修1"
+    subject: "生物"
+    publisher_version: "人教版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["高中", "生物学", "生物", "选择性必修1", "稳态与调节", "人教版", "人民教育出版社"]
+  - stage: senior
+    grade: "高二"
+    term: "选择性必修2"
+    subject: "生物"
+    publisher_version: "人教版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["高中", "生物学", "生物", "选择性必修2", "生物与环境", "人教版", "人民教育出版社"]
+  - stage: senior
+    grade: "高三"
+    term: "选择性必修3"
+    subject: "生物"
+    publisher_version: "人教版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["高中", "生物学", "生物", "选择性必修3", "生物技术与工程", "人教版", "人民教育出版社"]
+
+  # 思想政治（统编版）
+  - stage: senior
+    grade: "高一"
+    term: "必修1"
+    subject: "思想政治"
+    publisher_version: "统编版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["高中", "思想政治", "必修1", "中国特色社会主义", "统编版", "人民教育出版社"]
+  - stage: senior
+    grade: "高一"
+    term: "必修2"
+    subject: "思想政治"
+    publisher_version: "统编版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["高中", "思想政治", "必修2", "经济与社会", "统编版", "人民教育出版社"]
+  - stage: senior
+    grade: "高一"
+    term: "必修3"
+    subject: "思想政治"
+    publisher_version: "统编版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["高中", "思想政治", "必修3", "政治与法治", "统编版", "人民教育出版社"]
+  - stage: senior
+    grade: "高二"
+    term: "必修4"
+    subject: "思想政治"
+    publisher_version: "统编版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["高中", "思想政治", "必修4", "哲学与文化", "统编版", "人民教育出版社"]
+  - stage: senior
+    grade: "高二"
+    term: "选择性必修1"
+    subject: "思想政治"
+    publisher_version: "统编版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["高中", "思想政治", "选择性必修1", "当代国际政治与经济", "统编版", "人民教育出版社"]
+  - stage: senior
+    grade: "高二"
+    term: "选择性必修2"
+    subject: "思想政治"
+    publisher_version: "统编版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["高中", "思想政治", "选择性必修2", "法律与生活", "统编版", "人民教育出版社"]
+  - stage: senior
+    grade: "高三"
+    term: "选择性必修3"
+    subject: "思想政治"
+    publisher_version: "统编版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["高中", "思想政治", "选择性必修3", "逻辑与思维", "统编版", "人民教育出版社"]
+
+  # 历史（统编版）
+  - stage: senior
+    grade: "高一"
+    term: "必修上册"
+    subject: "历史"
+    publisher_version: "统编版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["高中", "历史", "中外历史纲要", "上", "统编版", "人民教育出版社"]
+  - stage: senior
+    grade: "高一"
+    term: "必修下册"
+    subject: "历史"
+    publisher_version: "统编版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["高中", "历史", "中外历史纲要", "下", "统编版", "人民教育出版社"]
+  - stage: senior
+    grade: "高二"
+    term: "选择性必修1"
+    subject: "历史"
+    publisher_version: "统编版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["高中", "历史", "选择性必修1", "国家制度与社会治理", "统编版", "人民教育出版社"]
+  - stage: senior
+    grade: "高二"
+    term: "选择性必修2"
+    subject: "历史"
+    publisher_version: "统编版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["高中", "历史", "选择性必修2", "经济与社会生活", "统编版", "人民教育出版社"]
+  - stage: senior
+    grade: "高三"
+    term: "选择性必修3"
+    subject: "历史"
+    publisher_version: "统编版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["高中", "历史", "选择性必修3", "文化交流与传播", "统编版", "人民教育出版社"]
+
+  # 地理（人教版）
+  - stage: senior
+    grade: "高一"
+    term: "必修第一册"
+    subject: "地理"
+    publisher_version: "人教版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["高中", "地理", "必修第一册", "人教版", "人民教育出版社"]
+  - stage: senior
+    grade: "高一"
+    term: "必修第二册"
+    subject: "地理"
+    publisher_version: "人教版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["高中", "地理", "必修第二册", "人教版", "人民教育出版社"]
+  - stage: senior
+    grade: "高二"
+    term: "选择性必修1"
+    subject: "地理"
+    publisher_version: "人教版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["高中", "地理", "选择性必修1", "自然地理基础", "人教版", "人民教育出版社"]
+  - stage: senior
+    grade: "高二"
+    term: "选择性必修2"
+    subject: "地理"
+    publisher_version: "人教版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["高中", "地理", "选择性必修2", "区域发展", "人教版", "人民教育出版社"]
+  - stage: senior
+    grade: "高三"
+    term: "选择性必修3"
+    subject: "地理"
+    publisher_version: "人教版"
+    edition_year: "2024"
+    zxx_tag_keywords: ["高中", "地理", "选择性必修3", "资源、环境与国家安全", "人教版", "人民教育出版社"]
+
+# ==================== 区县差异化教材版本基线覆盖 ====================
+district_overrides:
+  # 滨海新区小学科学部分学区选用人教鄂教版，其余科目与各区保持一致
+  binhai:
+    - stage: primary
+      grade: "1"
+      term: "上册"
+      subject: "科学"
+      publisher_version: "人教鄂教版"
+      edition_year: "2024"
+      zxx_tag_keywords: ["小学", "科学", "一年级", "上册", "人教鄂教版", "人民教育出版社"]
+      notes: "滨海新区小学科学人教鄂教版示例配置"
+    - stage: primary
+      grade: "1"
+      term: "下册"
+      subject: "科学"
+      publisher_version: "人教鄂教版"
+      edition_year: "2024"
+      zxx_tag_keywords: ["小学", "科学", "一年级", "下册", "人教鄂教版", "人民教育出版社"]
+    - stage: primary
+      grade: "2"
+      term: "上册"
+      subject: "科学"
+      publisher_version: "人教鄂教版"
+      edition_year: "2024"
+      zxx_tag_keywords: ["小学", "科学", "二年级", "上册", "人教鄂教版", "人民教育出版社"]
+    - stage: primary
+      grade: "2"
+      term: "下册"
+      subject: "科学"
+      publisher_version: "人教鄂教版"
+      edition_year: "2024"
+      zxx_tag_keywords: ["小学", "科学", "二年级", "下册", "人教鄂教版", "人民教育出版社"]
+    - stage: primary
+      grade: "3"
+      term: "上册"
+      subject: "科学"
+      publisher_version: "人教鄂教版"
+      edition_year: "2024"
+      zxx_tag_keywords: ["小学", "科学", "三年级", "上册", "人教鄂教版", "人民教育出版社"]
+    - stage: primary
+      grade: "3"
+      term: "下册"
+      subject: "科学"
+      publisher_version: "人教鄂教版"
+      edition_year: "2024"
+      zxx_tag_keywords: ["小学", "科学", "三年级", "下册", "人教鄂教版", "人民教育出版社"]
+    - stage: primary
+      grade: "4"
+      term: "上册"
+      subject: "科学"
+      publisher_version: "人教鄂教版"
+      edition_year: "2024"
+      zxx_tag_keywords: ["小学", "科学", "四年级", "上册", "人教鄂教版", "人民教育出版社"]
+    - stage: primary
+      grade: "4"
+      term: "下册"
+      subject: "科学"
+      publisher_version: "人教鄂教版"
+      edition_year: "2024"
+      zxx_tag_keywords: ["小学", "科学", "四年级", "下册", "人教鄂教版", "人民教育出版社"]
+    - stage: primary
+      grade: "5"
+      term: "上册"
+      subject: "科学"
+      publisher_version: "人教鄂教版"
+      edition_year: "2024"
+      zxx_tag_keywords: ["小学", "科学", "五年级", "上册", "人教鄂教版", "人民教育出版社"]
+    - stage: primary
+      grade: "5"
+      term: "下册"
+      subject: "科学"
+      publisher_version: "人教鄂教版"
+      edition_year: "2024"
+      zxx_tag_keywords: ["小学", "科学", "五年级", "下册", "人教鄂教版", "人民教育出版社"]
+    - stage: primary
+      grade: "6"
+      term: "上册"
+      subject: "科学"
+      publisher_version: "人教鄂教版"
+      edition_year: "2024"
+      zxx_tag_keywords: ["小学", "科学", "六年级", "上册", "人教鄂教版", "人民教育出版社"]
+    - stage: primary
+      grade: "6"
+      term: "下册"
+      subject: "科学"
+      publisher_version: "人教鄂教版"
+      edition_year: "2024"
+      zxx_tag_keywords: ["小学", "科学", "六年级", "下册", "人教鄂教版", "人民教育出版社"]

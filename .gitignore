@@ -1,0 +1,29 @@
+# 运行时数据与本地敏感凭据（严禁提交）
+data/
+secrets.json
+*.db
+*.db-shm
+*.db-wal
+.env
+.env.*
+
+# Python 虚拟环境与缓存
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# 前端依赖与构建产物
+frontend/node_modules/
+frontend/dist/
+
+# 日志与临时文件
+*.log
+*.tmp
+*.bak
+.DS_Store
