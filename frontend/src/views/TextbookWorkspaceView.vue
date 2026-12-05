@@ -206,7 +206,7 @@
               @click="selectPage(page)"
             >
               <span>P{{ page.page_no }}</span>
-              <span class="pill-tag">{{ page.parser_type === 'vlm' ? 'VLM' : '文本' }}</span>
+              <span class="pill-tag">{{ page.parser_type === 'vlm' ? 'VLM' : page.parser_type === 'ocr' ? 'OCR' : '文本' }}</span>
               <span v-if="page.has_figures" title="含插图">图</span>
             </button>
           </div>

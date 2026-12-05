@@ -59,6 +59,7 @@
         type="button"
         class="step-tab"
         :class="{ active: activeStep === step.num }"
+        :data-testid="`wizard-step-${step.num}`"
         @click="activeStep = step.num"
       >
         <span class="step-num">{{ step.num }}</span>
@@ -261,10 +262,67 @@
             type="button"
             class="le-btn le-btn-success"
             :disabled="busyExam || examStore.editableSpecItems.length === 0 || examStore.specValidationErrors.length > 0"
+            data-testid="start-exam-gen-btn"
             @click="handleStartGeneration"
           >
             确认无误，开始智能命题
           </button>
+        </div>
+      </div>
+
+      <!-- 二期题库混排与天津真题风格样本注入选项 -->
+      <div v-if="examStore.currentExam" class="bank-mix-box">
+        <div class="bank-mix-head">
+          <label class="switch-row">
+            <input v-model="bankMixEnabled" type="checkbox" data-testid="bank-mix-enable" />
+            <strong>启用本地题库混排抽题与天津真题风格样本注入</strong>
+          </label>
+          <span class="sub-hint">
+            未启用时保持纯 AI 原创命题；启用后按混排比例优先从同段同科题库抽题，并自动防历史重题
+          </span>
+        </div>
+
+        <div class="bank-mix-grid">
+          <div class="le-field">
+            <label class="le-field-label">
+              题库抽题混排比例 ({{ Math.round(bankMixForm.bank_mix_ratio * 100) }}%)
+            </label>
+            <input
+              v-model.number="bankMixForm.bank_mix_ratio"
+              type="number"
+              min="0"
+              max="1"
+              step="0.05"
+              class="le-input"
+              data-testid="bank-mix-ratio-input"
+              @change="if (bankMixForm.bank_mix_ratio > 0) bankMixEnabled = true;"
+            />
+          </div>
+          <div class="le-field">
+            <label class="le-field-label">注入风格样本数 (0~10)</label>
+            <input
+              v-model.number="bankMixForm.max_style_samples"
+              type="number"
+              min="0"
+              max="10"
+              class="le-input"
+              data-testid="bank-mix-max-samples"
+            />
+          </div>
+          <div class="bank-mix-flags">
+            <label class="switch-row">
+              <input v-model="bankMixForm.prefer_real_exam" type="checkbox" data-testid="bank-mix-prefer-real" />
+              <span>优先抽取天津真题 (prefer_real_exam)</span>
+            </label>
+            <label class="switch-row">
+              <input v-model="bankMixForm.avoid_history_duplicates" type="checkbox" data-testid="bank-mix-avoid-dup" />
+              <span>避开历史卷已用重题 (avoid_history_duplicates)</span>
+            </label>
+            <label class="switch-row">
+              <input v-model="bankMixForm.inject_style_samples" type="checkbox" data-testid="bank-mix-style-samples" />
+              <span>注入真题风格参考样本 (inject_style_samples)</span>
+            </label>
+          </div>
         </div>
       </div>
 
@@ -407,6 +465,19 @@
             <input v-model="onlySuspiciousQuestions" type="checkbox" />
             <span>仅看存疑题（标黄 warning / 标红 failed）</span>
           </label>
+          <label class="switch-row">
+            <input v-model="depositIncludeUnpassed" type="checkbox" />
+            <span>沉淀含未过审单题</span>
+          </label>
+          <button
+            type="button"
+            class="le-btn le-btn-success"
+            :disabled="busyExam || examStore.currentExam.questions.length === 0"
+            data-testid="exam-deposit-bank-btn"
+            @click="handleDepositToBank"
+          >
+            一键沉淀至本地题库
+          </button>
           <button
             type="button"
             class="le-btn le-btn-warning"
@@ -460,6 +531,7 @@
                   <span class="le-badge">{{ topItem.question.question_type }}</span>
                   <span class="le-badge le-badge-blue">{{ topItem.question.score }} 分</span>
                   <span class="le-badge">{{ formatDifficulty(topItem.question.difficulty) }}</span>
+                  <span v-if="topItem.question.source_bank_id" class="le-badge le-badge-blue">题库抽取</span>
                   <span class="le-badge" :class="auditBadgeClass(topItem.question.audit_status)">
                     {{ formatAuditStatus(topItem.question.audit_status) }}
                   </span>
@@ -530,6 +602,8 @@
                 :assets="topItem.question.figure_assets"
                 :figure-hint="topItem.question.figure_hint"
                 :figure-status="topItem.question.figure_status"
+                :default-textbook-id="examDefaultTextbookId"
+                :textbooks="textbooksStore.textbooks"
                 @changed="reloadCurrentExam"
               />
             </div>
@@ -590,6 +664,8 @@
                 owner-type="question_group"
                 :owner-id="topItem.group.id"
                 :assets="topItem.group.figure_assets"
+                :default-textbook-id="examDefaultTextbookId"
+                :textbooks="textbooksStore.textbooks"
                 @changed="reloadCurrentExam"
               />
 
@@ -640,6 +716,8 @@
                     :assets="subQ.figure_assets"
                     :figure-hint="subQ.figure_hint"
                     :figure-status="subQ.figure_status"
+                    :default-textbook-id="examDefaultTextbookId"
+                    :textbooks="textbooksStore.textbooks"
                     @changed="reloadCurrentExam"
                   />
                 </div>
@@ -676,6 +754,20 @@
                 下载学生版 PDF
               </a>
               <a
+                :href="apiClient.getExamExportUrl(examStore.currentExam.id, 'pdf', 'student', 'a3_double')"
+                class="le-btn"
+                data-testid="export-a3-student"
+              >
+                下载学生版 A3 横向双栏 PDF
+              </a>
+              <a
+                :href="apiClient.getExamExportUrl(examStore.currentExam.id, 'pdf', 'answer_sheet', 'a4')"
+                class="le-btn le-btn-success"
+                data-testid="export-answer-sheet"
+              >
+                下载 A4 配套答题卡 PDF
+              </a>
+              <a
                 :href="apiClient.getExamExportUrl(examStore.currentExam.id, 'docx', 'student')"
                 class="le-btn"
               >
@@ -701,6 +793,13 @@
                 class="le-btn le-btn-primary"
               >
                 下载教师版 PDF
+              </a>
+              <a
+                :href="apiClient.getExamExportUrl(examStore.currentExam.id, 'pdf', 'teacher', 'a3_double')"
+                class="le-btn"
+                data-testid="export-a3-teacher"
+              >
+                下载教师版 A3 横向双栏 PDF
               </a>
               <a
                 :href="apiClient.getExamExportUrl(examStore.currentExam.id, 'docx', 'teacher')"
@@ -861,6 +960,7 @@ import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import {
   apiClient,
+  type BankMixOptions,
   type ExamBlueprint,
   type ExamQuestion,
   type ExamQuestionGroup,
@@ -916,8 +1016,19 @@ const draftBlueprint = ref<ExamBlueprint | null>(null);
 const prepConfirmOpen = ref(false);
 const prepModalError = ref('');
 
+// 步骤2 二期题库混排选项
+const bankMixEnabled = ref(false);
+const bankMixForm = reactive<BankMixOptions>({
+  bank_mix_ratio: 0.3,
+  prefer_real_exam: true,
+  avoid_history_duplicates: true,
+  inject_style_samples: true,
+  max_style_samples: 3,
+});
+
 // 步骤3审校筛选与编辑模态框
 const onlySuspiciousQuestions = ref(false);
+const depositIncludeUnpassed = ref(false);
 const editingQuestion = ref<ExamQuestion | null>(null);
 const qEditError = ref('');
 const qEditForm = reactive({
@@ -984,6 +1095,13 @@ const missingFigureCount = computed(() =>
   (examStore.currentExam?.questions ?? []).filter(
     (q) => q.figure_status === 'needs_manual_image',
   ).length,
+);
+
+const examDefaultTextbookId = computed(
+  () =>
+    examStore.currentExam?.primary_textbook_id ||
+    examStore.currentExam?.source_textbook_ids?.[0] ||
+    '',
 );
 
 function formatExamType(t: string): string {
@@ -1195,12 +1313,44 @@ async function handleStartGeneration() {
   busyExam.value = true;
   try {
     await examStore.saveCurrentSpec();
-    const res = await apiClient.startExamGeneration(examStore.currentExam.id);
+    const useMix = bankMixEnabled.value;
+    const res = useMix
+      ? await apiClient.startExamGeneration(examStore.currentExam.id, {
+          bank_mix: {
+            bank_mix_ratio: Math.min(1, Math.max(0, Number(bankMixForm.bank_mix_ratio) || 0)),
+            prefer_real_exam: bankMixForm.prefer_real_exam,
+            avoid_history_duplicates: bankMixForm.avoid_history_duplicates,
+            inject_style_samples: bankMixForm.inject_style_samples,
+            max_style_samples: Math.min(
+              10,
+              Math.max(0, Math.round(Number(bankMixForm.max_style_samples) || 0)),
+            ),
+          },
+        })
+      : await apiClient.startExamGeneration(examStore.currentExam.id);
     noticeMsg.value = '已提交按细目表智能命题任务，完成后将自动刷新试题列表。';
     await taskStore.trackNewTask(res.task_id, true);
     activeStep.value = 3;
   } catch (err) {
     errorMsg.value = err instanceof Error ? err.message : '启动命题任务失败';
+  } finally {
+    busyExam.value = false;
+  }
+}
+
+async function handleDepositToBank() {
+  if (!examStore.currentExam) return;
+  errorMsg.value = '';
+  noticeMsg.value = '';
+  busyExam.value = true;
+  try {
+    const res = await apiClient.depositExamToBank(examStore.currentExam.id, {
+      include_unpassed: depositIncludeUnpassed.value,
+    });
+    noticeMsg.value = `已沉淀 ${res.deposited} 道题目至本地题库，去重跳过 ${res.duplicates} 道，跳过题组子题或未过审 ${res.skipped} 道。`;
+    await reloadCurrentExam();
+  } catch (err) {
+    errorMsg.value = err instanceof Error ? err.message : '一键沉淀至题库失败';
   } finally {
     busyExam.value = false;
   }
@@ -1908,5 +2058,37 @@ watch(
   text-align: center;
   color: #64748b;
   font-size: 13px;
+}
+.bank-mix-box {
+  border: 1px solid #bfdbfe;
+  border-radius: 8px;
+  background: #f8fbff;
+  padding: 12px 14px;
+  margin-bottom: 14px;
+}
+.bank-mix-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.bank-mix-grid {
+  display: grid;
+  grid-template-columns: 220px 180px minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+}
+@media (max-width: 960px) {
+  .bank-mix-grid {
+    grid-template-columns: 1fr;
+  }
+}
+.bank-mix-flags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
 }
 </style>

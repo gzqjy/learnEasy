@@ -313,8 +313,199 @@
         </div>
       </div>
 
-      <button type="button" class="le-btn le-btn-primary" :disabled="settingsStore.saving" @click="saveMiscSettings">
-        保存解析与工具配置
+      <h3 class="sub-sec-title">3. 扫描页解析引擎（VLM 视觉大模型 / 本地离线 OCR 插件）</h3>
+      <div class="ocr-panel mb-16">
+        <div class="le-grid-3 mb-10">
+          <div class="le-field">
+            <label class="le-field-label">
+              扫描页解析提供方 (parser.provider)
+              <span v-if="isLocked('parser.provider')" class="le-lock-tag">由环境变量覆写</span>
+            </label>
+            <select
+              v-model="miscForm.parser.provider"
+              class="le-select"
+              data-testid="setting-parser-provider"
+              :disabled="isLocked('parser.provider')"
+            >
+              <option value="vlm">视觉大模型 VLM (vlm)</option>
+              <option value="ocr">本地离线 OCR 插件 (ocr)</option>
+            </select>
+          </div>
+          <div class="le-field">
+            <label class="le-field-label">
+              OCR 引擎适配器 (engine_type)
+              <span v-if="isLocked('parser.ocr.engine_type')" class="le-lock-tag">由环境变量覆写</span>
+            </label>
+            <select
+              v-model="miscForm.parser.ocr.engine_type"
+              class="le-select"
+              data-testid="setting-ocr-engine-type"
+              :disabled="isLocked('parser.ocr.engine_type')"
+            >
+              <option value="mineru">MinerU (mineru)</option>
+              <option value="paddleocr">PaddleOCR (paddleocr)</option>
+              <option value="generic">通用 HTTP 适配器 (generic)</option>
+            </select>
+          </div>
+          <div class="le-field">
+            <label class="le-field-label">
+              OCR 请求超时秒数 (timeout_seconds)
+              <span v-if="isLocked('parser.ocr.timeout_seconds')" class="le-lock-tag">由环境变量覆写</span>
+            </label>
+            <input
+              v-model.number="miscForm.parser.ocr.timeout_seconds"
+              type="number"
+              min="1"
+              class="le-input"
+              data-testid="setting-ocr-timeout"
+              :disabled="isLocked('parser.ocr.timeout_seconds')"
+            />
+          </div>
+        </div>
+
+        <div class="le-field mb-10">
+          <label class="le-field-label">
+            本地离线 OCR 服务端点地址 (endpoint_url)
+            <span v-if="isLocked('parser.ocr.endpoint_url')" class="le-lock-tag">由环境变量覆写</span>
+          </label>
+          <input
+            v-model="miscForm.parser.ocr.endpoint_url"
+            class="le-input"
+            placeholder="请输入本地离线 OCR 服务的 HTTP 端点地址（留空则不可调用 OCR）"
+            data-testid="setting-ocr-endpoint-url"
+            :disabled="isLocked('parser.ocr.endpoint_url')"
+          />
+        </div>
+
+        <div class="secret-row-card">
+          <label class="le-field-label">
+            OCR 插件 API Token（严格写入 0600 secrets.json，当前：{{ maskedOcrToken() || '未配置' }}）
+            <span v-if="isLocked('parser.ocr.api_token')" class="le-lock-tag">由环境变量覆写</span>
+          </label>
+          <div class="inline-secret-actions">
+            <input
+              v-model="secretDraft['parser.ocr.api_token']"
+              type="password"
+              autocomplete="off"
+              class="le-input"
+              placeholder="输入 OCR 认证令牌（绝不随普通配置提交）"
+              data-testid="setting-ocr-token-input"
+              :disabled="isLocked('parser.ocr.api_token')"
+            />
+            <button
+              type="button"
+              class="le-btn le-btn-primary le-btn-sm"
+              data-testid="setting-ocr-token-save"
+              :disabled="isLocked('parser.ocr.api_token') || !secretDraft['parser.ocr.api_token']"
+              @click="saveSingleSecret('parser.ocr.api_token')"
+            >
+              写入 0600 凭据
+            </button>
+            <button
+              type="button"
+              class="le-btn le-btn-danger le-btn-sm"
+              data-testid="setting-ocr-token-delete"
+              :disabled="isLocked('parser.ocr.api_token') || !maskedOcrToken()"
+              @click="deleteSingleSecret('parser.ocr.api_token')"
+            >
+              清除
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <h3 class="sub-sec-title">4. 教材裁图、绘图沙箱与题库批量参数</h3>
+      <div class="le-grid-3 mb-14">
+        <div class="le-field">
+          <label class="le-field-label">
+            PDF 裁图默认清晰度 (diagram.crop_dpi)
+            <span v-if="isLocked('diagram.crop_dpi')" class="le-lock-tag">由环境变量覆写</span>
+          </label>
+          <input
+            v-model.number="miscForm.diagram.crop_dpi"
+            type="number"
+            min="72"
+            max="600"
+            class="le-input"
+            data-testid="setting-diagram-crop-dpi"
+            :disabled="isLocked('diagram.crop_dpi')"
+          />
+        </div>
+        <div class="le-field">
+          <label class="le-field-label">
+            绘图沙箱超时秒数 (diagram.plot.timeout_seconds)
+            <span v-if="isLocked('diagram.plot.timeout_seconds')" class="le-lock-tag">由环境变量覆写</span>
+          </label>
+          <input
+            v-model.number="miscForm.diagram.plot.timeout_seconds"
+            type="number"
+            min="1"
+            class="le-input"
+            :disabled="isLocked('diagram.plot.timeout_seconds')"
+          />
+        </div>
+        <div class="le-field">
+          <label class="le-field-label">
+            绘图沙箱内存上限 MB (diagram.plot.max_memory_mb)
+            <span v-if="isLocked('diagram.plot.max_memory_mb')" class="le-lock-tag">由环境变量覆写</span>
+          </label>
+          <input
+            v-model.number="miscForm.diagram.plot.max_memory_mb"
+            type="number"
+            min="64"
+            class="le-input"
+            :disabled="isLocked('diagram.plot.max_memory_mb')"
+          />
+        </div>
+        <div class="le-field">
+          <label class="le-field-label">
+            绘图输出清晰度 (diagram.plot.dpi)
+            <span v-if="isLocked('diagram.plot.dpi')" class="le-lock-tag">由环境变量覆写</span>
+          </label>
+          <input
+            v-model.number="miscForm.diagram.plot.dpi"
+            type="number"
+            min="72"
+            max="600"
+            class="le-input"
+            :disabled="isLocked('diagram.plot.dpi')"
+          />
+        </div>
+        <div class="le-field">
+          <label class="le-field-label">
+            真题单批导入上限 (bank.max_import_batch)
+            <span v-if="isLocked('bank.max_import_batch')" class="le-lock-tag">由环境变量覆写</span>
+          </label>
+          <input
+            v-model.number="miscForm.bank.max_import_batch"
+            type="number"
+            min="1"
+            class="le-input"
+            data-testid="setting-bank-max-batch"
+            :disabled="isLocked('bank.max_import_batch')"
+          />
+        </div>
+        <div class="le-field">
+          <label class="le-field-label">
+            绘图字体列表（逗号分隔，diagram.plot.font_families）
+            <span v-if="isLocked('diagram.plot.font_families')" class="le-lock-tag">由环境变量覆写</span>
+          </label>
+          <input
+            v-model="miscForm.diagram.plot.fontFamiliesText"
+            class="le-input"
+            :disabled="isLocked('diagram.plot.font_families')"
+          />
+        </div>
+      </div>
+
+      <button
+        type="button"
+        class="le-btn le-btn-primary"
+        :disabled="settingsStore.saving"
+        data-testid="setting-save-misc-btn"
+        @click="saveMiscSettings"
+      >
+        保存解析、绘图、题库与工具配置
       </button>
     </section>
 
@@ -558,6 +749,12 @@ const miscForm = reactive({
     toc_scan_pages: 12 as number | string | null,
     render_dpi: 180 as number | string | null,
     min_text_chars_per_page: 80 as number | string | null,
+    provider: 'vlm' as 'vlm' | 'ocr',
+    ocr: {
+      engine_type: 'generic' as 'mineru' | 'paddleocr' | 'generic',
+      endpoint_url: '',
+      timeout_seconds: 60 as number | string | null,
+    },
   },
   tools: {
     pandoc_bin: 'auto',
@@ -565,6 +762,18 @@ const miscForm = reactive({
   },
   paths: {
     local_import_dir: './data/local_imports',
+  },
+  diagram: {
+    crop_dpi: 220 as number | string | null,
+    plot: {
+      timeout_seconds: 15 as number | string | null,
+      max_memory_mb: 512 as number | string | null,
+      dpi: 180 as number | string | null,
+      fontFamiliesText: 'Noto Sans CJK SC, WenQuanYi Zen Hei, AR PL UMing CN, DejaVu Sans',
+    },
+  },
+  bank: {
+    max_import_batch: 200 as number | string | null,
   },
 });
 
@@ -601,6 +810,10 @@ function maskedPlatformSecret(field: 'cookie' | 'x_nd_auth' | 'access_token' | '
   return settingsStore.settings?.zxx_platform[field] || '';
 }
 
+function maskedOcrToken(): string {
+  return settingsStore.settings?.parser?.ocr?.api_token || '';
+}
+
 function syncFormsFromStore() {
   const s = settingsStore.settings;
   if (!s) return;
@@ -613,9 +826,29 @@ function syncFormsFromStore() {
   miscForm.parser.toc_scan_pages = s.parser.toc_scan_pages;
   miscForm.parser.render_dpi = s.parser.render_dpi;
   miscForm.parser.min_text_chars_per_page = s.parser.min_text_chars_per_page;
+  miscForm.parser.provider = s.parser.provider === 'ocr' ? 'ocr' : 'vlm';
+  if (s.parser.ocr) {
+    miscForm.parser.ocr.engine_type = s.parser.ocr.engine_type || 'generic';
+    miscForm.parser.ocr.endpoint_url = s.parser.ocr.endpoint_url || '';
+    miscForm.parser.ocr.timeout_seconds = s.parser.ocr.timeout_seconds;
+  }
   miscForm.tools.pandoc_bin = s.tools.pandoc_bin || 'auto';
   miscForm.tools.chrome_bin = s.tools.chrome_bin || 'auto';
   miscForm.paths.local_import_dir = s.paths.local_import_dir || '';
+  if (s.diagram) {
+    miscForm.diagram.crop_dpi = s.diagram.crop_dpi;
+    if (s.diagram.plot) {
+      miscForm.diagram.plot.timeout_seconds = s.diagram.plot.timeout_seconds;
+      miscForm.diagram.plot.max_memory_mb = s.diagram.plot.max_memory_mb;
+      miscForm.diagram.plot.dpi = s.diagram.plot.dpi;
+      if (Array.isArray(s.diagram.plot.font_families)) {
+        miscForm.diagram.plot.fontFamiliesText = s.diagram.plot.font_families.join(', ');
+      }
+    }
+  }
+  if (s.bank) {
+    miscForm.bank.max_import_batch = s.bank.max_import_batch;
+  }
 }
 
 async function saveAllLlmSettings() {
@@ -700,25 +933,94 @@ async function saveMiscSettings() {
   errorMsg.value = '';
   noticeMsg.value = '';
   try {
-    const payload: Record<string, unknown> = {
-      parser: {
-        toc_scan_pages: normalizeOptionalNumber(miscForm.parser.toc_scan_pages),
-        render_dpi: normalizeOptionalNumber(miscForm.parser.render_dpi),
-        min_text_chars_per_page: normalizeOptionalNumber(miscForm.parser.min_text_chars_per_page),
-      },
-      tools: {
-        pandoc_bin: miscForm.tools.pandoc_bin.trim() || 'auto',
-        chrome_bin: miscForm.tools.chrome_bin.trim() || 'auto',
-      },
-      paths: {
-        local_import_dir: miscForm.paths.local_import_dir.trim(),
-      },
-    };
+    const parserPatch: Record<string, unknown> = {};
+    if (!isLocked('parser.toc_scan_pages')) {
+      parserPatch.toc_scan_pages = normalizeOptionalNumber(miscForm.parser.toc_scan_pages);
+    }
+    if (!isLocked('parser.render_dpi')) {
+      parserPatch.render_dpi = normalizeOptionalNumber(miscForm.parser.render_dpi);
+    }
+    if (!isLocked('parser.min_text_chars_per_page')) {
+      parserPatch.min_text_chars_per_page = normalizeOptionalNumber(
+        miscForm.parser.min_text_chars_per_page,
+      );
+    }
+    if (!isLocked('parser.provider')) {
+      parserPatch.provider = miscForm.parser.provider;
+    }
+
+    // 严格只提交非敏感 OCR 配置字段，绝不包含 api_token
+    const ocrPatch: Record<string, unknown> = {};
+    if (!isLocked('parser.ocr.engine_type')) {
+      ocrPatch.engine_type = miscForm.parser.ocr.engine_type;
+    }
+    if (!isLocked('parser.ocr.endpoint_url')) {
+      ocrPatch.endpoint_url = miscForm.parser.ocr.endpoint_url.trim();
+    }
+    if (!isLocked('parser.ocr.timeout_seconds')) {
+      ocrPatch.timeout_seconds = normalizeOptionalNumber(miscForm.parser.ocr.timeout_seconds);
+    }
+    if (Object.keys(ocrPatch).length > 0) {
+      parserPatch.ocr = ocrPatch;
+    }
+
+    const toolsPatch: Record<string, unknown> = {};
+    if (!isLocked('tools.pandoc_bin')) {
+      toolsPatch.pandoc_bin = miscForm.tools.pandoc_bin.trim() || 'auto';
+    }
+    if (!isLocked('tools.chrome_bin')) {
+      toolsPatch.chrome_bin = miscForm.tools.chrome_bin.trim() || 'auto';
+    }
+
+    const pathsPatch: Record<string, unknown> = {};
+    if (!isLocked('paths.local_import_dir')) {
+      pathsPatch.local_import_dir = miscForm.paths.local_import_dir.trim();
+    }
+
+    const diagramPatch: Record<string, unknown> = {};
+    if (!isLocked('diagram.crop_dpi')) {
+      diagramPatch.crop_dpi = normalizeOptionalNumber(miscForm.diagram.crop_dpi);
+    }
+    const plotPatch: Record<string, unknown> = {};
+    if (!isLocked('diagram.plot.timeout_seconds')) {
+      plotPatch.timeout_seconds = normalizeOptionalNumber(miscForm.diagram.plot.timeout_seconds);
+    }
+    if (!isLocked('diagram.plot.max_memory_mb')) {
+      plotPatch.max_memory_mb = normalizeOptionalNumber(miscForm.diagram.plot.max_memory_mb);
+    }
+    if (!isLocked('diagram.plot.dpi')) {
+      plotPatch.dpi = normalizeOptionalNumber(miscForm.diagram.plot.dpi);
+    }
+    if (!isLocked('diagram.plot.font_families')) {
+      const fonts = miscForm.diagram.plot.fontFamiliesText
+        .split(/[,，]/)
+        .map((f) => f.trim())
+        .filter(Boolean);
+      if (fonts.length > 0) {
+        plotPatch.font_families = fonts;
+      }
+    }
+    if (Object.keys(plotPatch).length > 0) {
+      diagramPatch.plot = plotPatch;
+    }
+
+    const payload: Record<string, unknown> = {};
+    if (Object.keys(parserPatch).length > 0) payload.parser = parserPatch;
+    if (Object.keys(toolsPatch).length > 0) payload.tools = toolsPatch;
+    if (Object.keys(pathsPatch).length > 0) payload.paths = pathsPatch;
+    if (Object.keys(diagramPatch).length > 0) payload.diagram = diagramPatch;
+    if (!isLocked('bank.max_import_batch')) {
+      const maxBatch = normalizeOptionalNumber(miscForm.bank.max_import_batch);
+      if (maxBatch !== null) {
+        payload.bank = { max_import_batch: maxBatch };
+      }
+    }
+
     await settingsStore.saveNonSecretSettings(payload);
     syncFormsFromStore();
-    noticeMsg.value = '解析与导出工具路径配置已保存。';
+    noticeMsg.value = '解析、OCR 引擎、裁图绘图与题库参数配置已保存。';
   } catch (err) {
-    errorMsg.value = err instanceof Error ? err.message : '保存解析配置失败';
+    errorMsg.value = err instanceof Error ? err.message : '保存系统配置失败';
   }
 }
 
@@ -934,6 +1236,15 @@ onMounted(async () => {
 }
 .mb-14 {
   margin-bottom: 14px;
+}
+.mb-10 {
+  margin-bottom: 10px;
+}
+.ocr-panel {
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 12px 14px;
+  background: #fbfdff;
 }
 .secret-row-card {
   border: 1px solid #e2e8f0;

@@ -11,12 +11,14 @@ from typing import Any
 import httpx
 import yaml
 from fastapi import FastAPI, Request
+from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.responses import Response
 
+from app.bank import QuestionBankService
 from app.config import (
     ConfigLoader,
     SecretsStore,
@@ -25,8 +27,15 @@ from app.config import (
 )
 from app.config.models import AppSettings
 from app.db import DatabaseManager
-from app.diagram import DiagramManager, SVGSanitizationError
+from app.diagram import (
+    DiagramManager,
+    PdfCropManager,
+    PlotEngine,
+    PlotSandboxError,
+    SVGSanitizationError,
+)
 from app.exam import (
+    BankMixOptions,
     ExamAuditor,
     ExamEditor,
     QuestionGenerator,
@@ -37,7 +46,14 @@ from app.exam import (
 from app.exporter import DocumentExporter, ExportArtifact, ExporterError
 from app.knowledge import KnowledgeEngine, UnitNotParsedError
 from app.llm import JSONRepairError, LLMConfigError, LLMRequestError, LLMRouter
-from app.parser import HybridUnitParser, TocExtractor, VlmPageImageParser
+from app.parser import (
+    ConfiguredImageParser,
+    HybridUnitParser,
+    LocalOcrHttpParser,
+    OcrPluginError,
+    TocExtractor,
+    VlmPageImageParser,
+)
 from app.sources import LocalPdfSource, SourceAccessError, ZxxPlatformSource
 from app.tasks import TaskContext, TaskManager, TaskRecord
 from app.tianjin import TianjinRegistry
@@ -46,7 +62,7 @@ _REPO_ROOT = Path(__file__).resolve().parents[3]
 _DEFAULT_SETTINGS_FILE = _REPO_ROOT / "configs" / "settings.yaml"
 
 _NOT_FOUND_PATTERN = re.compile(
-    r"(?:教材|单元|教材单元|讲义|知识点讲义|试卷|题目|共享材料题组|任务|配图资产|蓝图)\s*不存在"
+    r"(?:教材|单元|教材单元|讲义|知识点讲义|专题讲义|专题|复习专题|试卷|题目|题库题目|题库|真题|共享材料题组|任务|配图资产|蓝图)\s*不存在"
 )
 
 _SOURCE_ERROR_STATUS_MAP: dict[str, int] = {
@@ -132,6 +148,11 @@ class AppContainer:
     exam_auditor: ExamAuditor
     exam_editor: ExamEditor
     document_exporter: DocumentExporter
+    ocr_page_parser: LocalOcrHttpParser
+    configured_image_parser: ConfiguredImageParser
+    question_bank: QuestionBankService
+    pdf_crop_manager: PdfCropManager
+    plot_engine: PlotEngine
 
     @classmethod
     def from_config(
@@ -140,6 +161,7 @@ class AppContainer:
         *,
         llm_http_client: httpx.AsyncClient | None = None,
         zxx_http_client: httpx.AsyncClient | None = None,
+        ocr_http_client: httpx.AsyncClient | None = None,
     ) -> AppContainer:
         """按配置优先级构建并装配全量核心单例（零硬编码）。"""
         resolved_cfg = resolve_default_config_path(config_path)
@@ -169,9 +191,16 @@ class AppContainer:
         local_pdf_source = LocalPdfSource(config_loader, db)
         toc_extractor = TocExtractor(config_loader, db, llm_router)
         vlm_page_parser = VlmPageImageParser(llm_router)
-        hybrid_parser = HybridUnitParser(config_loader, db, vlm_page_parser)
+        ocr_page_parser = LocalOcrHttpParser(config_loader, http_client=ocr_http_client)
+        configured_image_parser = ConfiguredImageParser(
+            config_loader, vlm_page_parser, ocr_page_parser
+        )
+        hybrid_parser = HybridUnitParser(config_loader, db, configured_image_parser)
         knowledge_engine = KnowledgeEngine(db, llm_router)
         diagram_manager = DiagramManager(config_loader, db)
+        question_bank = QuestionBankService(db, config_loader)
+        pdf_crop_manager = PdfCropManager(config_loader, db)
+        plot_engine = PlotEngine(config_loader, db)
         spec_generator = SpecGenerator(db, llm_router, knowledge_engine)
         scope_planner = ScopePlanner(
             db,
@@ -186,6 +215,7 @@ class AppContainer:
             knowledge_engine,
             diagram_manager,
             scope_planner=scope_planner,
+            bank_service=question_bank,
         )
         exam_auditor = ExamAuditor(db, llm_router, scope_planner=scope_planner)
         exam_editor = ExamEditor(
@@ -218,6 +248,11 @@ class AppContainer:
             exam_auditor=exam_auditor,
             exam_editor=exam_editor,
             document_exporter=document_exporter,
+            ocr_page_parser=ocr_page_parser,
+            configured_image_parser=configured_image_parser,
+            question_bank=question_bank,
+            pdf_crop_manager=pdf_crop_manager,
+            plot_engine=plot_engine,
         )
 
     def register_all_task_handlers(self) -> None:
@@ -274,8 +309,14 @@ class AppContainer:
             ctx: TaskContext, payload: dict[str, Any]
         ) -> dict[str, Any]:
             exam_id = str(payload.get("exam_id") or "").strip()
+            raw_mix = payload.get("bank_mix")
+            bank_mix = (
+                BankMixOptions.model_validate(raw_mix)
+                if raw_mix is not None
+                else None
+            )
             return await self.question_generator.generate_exam_questions(
-                exam_id, task_ctx=ctx
+                exam_id, task_ctx=ctx, bank_mix=bank_mix
             )
 
         async def _handle_exam_audit(
@@ -439,6 +480,21 @@ def register_exception_handlers(app: FastAPI) -> None:
     ) -> JSONResponse:
         return _error_response(400, "SVG_SANITIZATION_ERROR", str(exc))
 
+    # PlotSandboxError 继承自 ValueError，必须注册在 ValueError 之前避免被抢占
+    @app.exception_handler(PlotSandboxError)
+    async def _handle_plot_sandbox_error(
+        _request: Request, exc: PlotSandboxError
+    ) -> JSONResponse:
+        return _error_response(400, "PLOT_SANDBOX_ERROR", str(exc))
+
+    @app.exception_handler(OcrPluginError)
+    async def _handle_ocr_plugin_error(
+        _request: Request, exc: OcrPluginError
+    ) -> JSONResponse:
+        msg = str(exc)
+        status_code = 400 if "未配置" in msg else 502
+        return _error_response(status_code, "OCR_PLUGIN_ERROR", msg)
+
     @app.exception_handler(LLMConfigError)
     async def _handle_llm_config_error(
         _request: Request, exc: LLMConfigError
@@ -505,7 +561,7 @@ def register_exception_handlers(app: FastAPI) -> None:
             content={
                 "code": "VALIDATION_ERROR",
                 "message": f"请求参数校验失败: {summary}",
-                "detail": errors,
+                "detail": jsonable_encoder(errors),
             },
         )
 

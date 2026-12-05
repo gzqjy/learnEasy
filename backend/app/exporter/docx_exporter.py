@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import tempfile
 import uuid
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -18,15 +19,20 @@ from app.exporter.latex_utils import parse_mermaid_tree
 from app.exporter.markdown_exporter import (
     ExportArtifact,
     ExporterError,
+    append_topic_review_body_md,
     build_exam_export_data,
     build_knowledge_export_data,
+    build_topic_review_export_data,
     format_knowledge_structured_item_md,
     require_blank_lines_essay,
     require_blank_lines_short_answer,
     require_export_dir,
+    require_figures_dir,
     require_reference_docx_path,
     resolve_question_blank_lines,
+    sanitize_and_validate_figure_asset,
     sanitize_filename_stem,
+    validate_exam_export_options,
 )
 from app.exporter.reference_generator import ensure_reference_docx
 
@@ -73,14 +79,26 @@ def _materialize_docx_image(
     work_dir: Path,
     index: int,
     warnings: list[str],
+    *,
+    allowed_figures_dir: Path | None = None,
+    context_label: str = "Word 配图",
 ) -> tuple[str, str, int] | None:
-    """将单个配图资产转换为 Word 兼容位图并写入临时工作目录，返回 (文件名, 清洗图注, 宽度百分比)。"""
-    safe_caption = re.sub(r"[\[\]\r\n]+", " ", str(fig.get("caption") or "配图")).strip() or "配图"
-    width_percent = max(10, min(100, int(fig.get("width_percent") or 60)))
+    """将单个配图资产经二次安全校验后转换为 Word 兼容位图并写入临时目录。"""
+    safe_fig = sanitize_and_validate_figure_asset(
+        fig,
+        allowed_figures_dir=allowed_figures_dir,
+        context_label=context_label,
+        warnings=warnings,
+    )
+    if safe_fig is None:
+        return None
 
-    if fig["source_type"] == "svg":
+    safe_caption = re.sub(r"[\[\]\r\n]+", " ", str(safe_fig.get("caption") or "配图")).strip() or "配图"
+    width_percent = max(10, min(100, int(safe_fig.get("width_percent") or 60)))
+
+    if safe_fig["source_type"] == "svg":
         try:
-            png_bytes = render_svg_to_png_bytes(str(fig["svg_content"]))
+            png_bytes = render_svg_to_png_bytes(str(safe_fig["svg_content"]))
         except ExporterError as exc:
             warnings.append(f"Word 导出 SVG 转 PNG 失败已跳过: {exc}")
             return None
@@ -88,11 +106,7 @@ def _materialize_docx_image(
         (work_dir / filename).write_bytes(png_bytes)
         return filename, safe_caption, width_percent
 
-    src_path = Path(str(fig["file_path"]))
-    if not src_path.is_file():
-        warnings.append(f"Word 导出配图文件不存在已跳过: {src_path}")
-        return None
-
+    src_path = Path(str(safe_fig["file_path"]))
     ext = src_path.suffix.lower()
     if ext in _SUPPORTED_WORD_RASTER_EXTS:
         filename = f"fig_{index:02d}{ext}"
@@ -117,6 +131,7 @@ def _render_question_docx_md(
     work_dir: Path,
     image_counter: list[int],
     warnings: list[str],
+    allowed_figures_dir: Path | None = None,
 ) -> list[str]:
     """将单道题目组装为供 Pandoc 转换 Word OMML 的 Markdown 段落。"""
     lines: list[str] = [
@@ -131,7 +146,14 @@ def _render_question_docx_md(
 
     for fig in q["figure_assets"]:
         image_counter[0] += 1
-        mat = _materialize_docx_image(fig, work_dir, image_counter[0], warnings)
+        mat = _materialize_docx_image(
+            fig,
+            work_dir,
+            image_counter[0],
+            warnings,
+            allowed_figures_dir=allowed_figures_dir,
+            context_label=f"第 {q['question_no']} 题",
+        )
         if mat is not None:
             fname, cap, width_pct = mat
             lines.append(f"![{cap}]({fname}){{ width={width_pct}% }}")
@@ -176,6 +198,7 @@ def _build_exam_docx_markdown(
     essay_lines: int,
     work_dir: Path,
     warnings: list[str],
+    allowed_figures_dir: Path | None = None,
 ) -> str:
     """将安全剥离后的试卷导出模型组装为 Pandoc 专用 Markdown（含图片尺寸与留白）。"""
     is_teacher = bool(exam_data["is_teacher"])
@@ -241,6 +264,7 @@ def _build_exam_docx_markdown(
                         work_dir=work_dir,
                         image_counter=image_counter,
                         warnings=warnings,
+                        allowed_figures_dir=allowed_figures_dir,
                     )
                 )
             else:
@@ -253,7 +277,14 @@ def _build_exam_docx_markdown(
                     lines.append("")
                 for fig in grp["figure_assets"]:
                     image_counter[0] += 1
-                    mat = _materialize_docx_image(fig, work_dir, image_counter[0], warnings)
+                    mat = _materialize_docx_image(
+                        fig,
+                        work_dir,
+                        image_counter[0],
+                        warnings,
+                        allowed_figures_dir=allowed_figures_dir,
+                        context_label=str(grp.get("title") or "材料配图"),
+                    )
                     if mat is not None:
                         fname, cap, width_pct = mat
                         lines.append(f"![{cap}]({fname}){{ width={width_pct}% }}")
@@ -281,6 +312,7 @@ def _build_exam_docx_markdown(
                             work_dir=work_dir,
                             image_counter=image_counter,
                             warnings=warnings,
+                            allowed_figures_dir=allowed_figures_dir,
                         )
                     )
 
@@ -292,6 +324,7 @@ def _build_knowledge_docx_markdown(
     *,
     work_dir: Path,
     warnings: list[str],
+    allowed_figures_dir: Path | None = None,
 ) -> str:
     """将六大板块讲义组装为供 Pandoc 转换 Word OMML 的 Markdown。"""
     secs = guide_data["sections"]
@@ -380,7 +413,68 @@ def _build_knowledge_docx_markdown(
         lines.append("## 补充配图资料")
         lines.append("")
         for idx, fig in enumerate(guide_data["figure_assets"], start=1):
-            mat = _materialize_docx_image(fig, work_dir, idx, warnings)
+            mat = _materialize_docx_image(
+                fig,
+                work_dir,
+                idx,
+                warnings,
+                allowed_figures_dir=allowed_figures_dir,
+                context_label="知识点讲义",
+            )
+            if mat is not None:
+                fname, cap, width_pct = mat
+                lines.append(f"![{cap}]({fname}){{ width={width_pct}% }}")
+                lines.append("")
+
+    return "\n".join(lines).rstrip() + "\n"
+
+
+def _build_topic_review_docx_markdown(
+    review_data: dict[str, Any],
+    *,
+    work_dir: Path,
+    warnings: list[str],
+    allowed_figures_dir: Path | None = None,
+) -> str:
+    """将跨单元总复习专题讲义组装为供 Pandoc 转换 Word OMML 的 Markdown。"""
+    secs = review_data["sections"]
+    tree_nodes = parse_mermaid_tree(secs["mindmap_mermaid"])
+    lines: list[str] = [
+        f"# {review_data['title']} — 跨单元总复习专题讲义",
+        "",
+        (
+            f"学段：{review_data['stage_label']} | 年级：{review_data['grade'] or '综合'} | "
+            f"学科：{review_data['subject']} | 版本：v{review_data['version']}"
+        ),
+    ]
+    if review_data.get("scope_summary"):
+        lines.append(f"覆盖范围：{review_data['scope_summary']}")
+    lines.extend(["", "## 一、跨单元知识网络导图", ""])
+
+    if tree_nodes:
+        for node in tree_nodes:
+            indent = "  " * int(node["depth"])
+            lines.append(f"{indent}- {node['label']}")
+        lines.append("")
+    lines.append("```mermaid")
+    lines.append(secs["mindmap_mermaid"])
+    lines.append("```")
+    lines.append("")
+
+    append_topic_review_body_md(lines, secs)
+
+    if review_data["figure_assets"]:
+        lines.append("## 补充配图资料")
+        lines.append("")
+        for idx, fig in enumerate(review_data["figure_assets"], start=1):
+            mat = _materialize_docx_image(
+                fig,
+                work_dir,
+                idx,
+                warnings,
+                allowed_figures_dir=allowed_figures_dir,
+                context_label="总复习专题讲义",
+            )
             if mat is not None:
                 fname, cap, width_pct = mat
                 lines.append(f"![{cap}]({fname}){{ width={width_pct}% }}")
@@ -439,6 +533,7 @@ def export_exam_docx(
     variant: str,
 ) -> ExportArtifact:
     """将试卷导出为包含原生可编辑 OMML 公式的高保真 Word (.docx) 文档。"""
+    _, clean_variant, _ = validate_exam_export_options("docx", variant, "a4")
     settings = config_loader.load()
     pandoc_bin = ConfigLoader.resolve_tool_binary(settings.tools.pandoc_bin, _PANDOC_CANDIDATES)
     if not pandoc_bin:
@@ -447,9 +542,12 @@ def export_exam_docx(
         )
 
     export_dir = require_export_dir(settings, config_loader.config_path)
+    allowed_figures_dir = require_figures_dir(settings, config_loader.config_path)
     ref_docx_target = require_reference_docx_path(settings, config_loader.config_path)
 
-    exam_data, warnings = build_exam_export_data(db, exam_id, variant)  # type: ignore[arg-type]
+    exam_data, warnings = build_exam_export_data(
+        db, exam_id, clean_variant, allowed_figures_dir=allowed_figures_dir  # type: ignore[arg-type]
+    )
     if exam_data["is_teacher"]:
         short_lines = 0
         essay_lines = 0
@@ -476,7 +574,62 @@ def export_exam_docx(
             essay_lines=essay_lines,
             work_dir=work_dir,
             warnings=warnings,
+            allowed_figures_dir=allowed_figures_dir,
         )
+        md_path = work_dir / "source.md"
+        md_path.write_text(md_content, encoding="utf-8")
+        _run_pandoc_to_docx(
+            pandoc_bin=pandoc_bin,
+            input_md_path=md_path,
+            work_dir=work_dir,
+            reference_docx_path=ref_docx_path,
+            output_docx_path=output_path,
+            timeout_seconds=timeout_sec,
+        )
+
+    return ExportArtifact(
+        file_path=output_path,
+        media_type=_DOCX_MEDIA_TYPE,
+        download_name=download_name,
+        warnings=warnings,
+    )
+
+
+def _export_pandoc_docx_document(
+    config_loader: ConfigLoader,
+    *,
+    stem_raw: str,
+    tmp_prefix: str,
+    allowed_figures_dir: Path,
+    warnings: list[str],
+    md_builder: Callable[[Path], str],
+) -> ExportArtifact:
+    """复用本机 Pandoc 与 reference.docx 渲染流程生成 Word (.docx) 产物。"""
+    settings = config_loader.load()
+    pandoc_bin = ConfigLoader.resolve_tool_binary(settings.tools.pandoc_bin, _PANDOC_CANDIDATES)
+    if not pandoc_bin:
+        raise ExporterError(
+            "未检测到可用的 pandoc 可执行文件，请在系统安装 Pandoc 或在配置中指定 tools.pandoc_bin"
+        )
+
+    export_dir = require_export_dir(settings, config_loader.config_path)
+    ref_docx_target = require_reference_docx_path(settings, config_loader.config_path)
+    timeout_sec = settings.export.chrome_timeout_seconds
+    _ = allowed_figures_dir
+
+    ref_docx_path = ensure_reference_docx(
+        ref_docx_target, pandoc_bin, timeout_seconds=timeout_sec
+    )
+
+    safe_stem = sanitize_filename_stem(stem_raw)
+    download_name = f"{safe_stem}.docx"
+    output_path = (export_dir / f"{safe_stem}_{uuid.uuid4().hex[:8]}.docx").resolve()
+    if not output_path.is_relative_to(export_dir.resolve()):
+        raise ExporterError("非法的导出目标路径，已拦截潜在路径穿越")
+
+    with tempfile.TemporaryDirectory(prefix=tmp_prefix) as tmp_dir:
+        work_dir = Path(tmp_dir)
+        md_content = md_builder(work_dir)
         md_path = work_dir / "source.md"
         md_path.write_text(md_content, encoding="utf-8")
         _run_pandoc_to_docx(
@@ -503,48 +656,46 @@ def export_knowledge_docx(
 ) -> ExportArtifact:
     """将六大板块知识点讲义导出为包含原生 OMML 公式的 Word (.docx) 文档。"""
     settings = config_loader.load()
-    pandoc_bin = ConfigLoader.resolve_tool_binary(settings.tools.pandoc_bin, _PANDOC_CANDIDATES)
-    if not pandoc_bin:
-        raise ExporterError(
-            "未检测到可用的 pandoc 可执行文件，请在系统安装 Pandoc 或在配置中指定 tools.pandoc_bin"
-        )
-
-    export_dir = require_export_dir(settings, config_loader.config_path)
-    ref_docx_target = require_reference_docx_path(settings, config_loader.config_path)
-    timeout_sec = settings.export.chrome_timeout_seconds
-
-    guide_data, warnings = build_knowledge_export_data(db, guide_id)
-    ref_docx_path = ensure_reference_docx(
-        ref_docx_target, pandoc_bin, timeout_seconds=timeout_sec
+    allowed_figures_dir = require_figures_dir(settings, config_loader.config_path)
+    guide_data, warnings = build_knowledge_export_data(
+        db, guide_id, allowed_figures_dir=allowed_figures_dir
     )
-
-    safe_stem = sanitize_filename_stem(f"{guide_data['unit_title']}_知识点讲义")
-    download_name = f"{safe_stem}.docx"
-    output_path = (export_dir / f"{safe_stem}_{uuid.uuid4().hex[:8]}.docx").resolve()
-    if not output_path.is_relative_to(export_dir.resolve()):
-        raise ExporterError("非法的导出目标路径，已拦截潜在路径穿越")
-
-    with tempfile.TemporaryDirectory(prefix="le_kg_docx_") as tmp_dir:
-        work_dir = Path(tmp_dir)
-        md_content = _build_knowledge_docx_markdown(
+    return _export_pandoc_docx_document(
+        config_loader,
+        stem_raw=f"{guide_data['unit_title']}_知识点讲义",
+        tmp_prefix="le_kg_docx_",
+        allowed_figures_dir=allowed_figures_dir,
+        warnings=warnings,
+        md_builder=lambda work_dir: _build_knowledge_docx_markdown(
             guide_data,
             work_dir=work_dir,
             warnings=warnings,
-        )
-        md_path = work_dir / "source.md"
-        md_path.write_text(md_content, encoding="utf-8")
-        _run_pandoc_to_docx(
-            pandoc_bin=pandoc_bin,
-            input_md_path=md_path,
-            work_dir=work_dir,
-            reference_docx_path=ref_docx_path,
-            output_docx_path=output_path,
-            timeout_seconds=timeout_sec,
-        )
+            allowed_figures_dir=allowed_figures_dir,
+        ),
+    )
 
-    return ExportArtifact(
-        file_path=output_path,
-        media_type=_DOCX_MEDIA_TYPE,
-        download_name=download_name,
+
+def export_topic_review_docx(
+    config_loader: ConfigLoader,
+    db: DatabaseManager,
+    review_id: str,
+) -> ExportArtifact:
+    """将跨单元总复习专题讲义导出为包含原生 OMML 公式的 Word (.docx) 文档。"""
+    settings = config_loader.load()
+    allowed_figures_dir = require_figures_dir(settings, config_loader.config_path)
+    review_data, warnings = build_topic_review_export_data(
+        db, review_id, allowed_figures_dir=allowed_figures_dir
+    )
+    return _export_pandoc_docx_document(
+        config_loader,
+        stem_raw=f"{review_data['title']}_总复习专题",
+        tmp_prefix="le_tr_docx_",
+        allowed_figures_dir=allowed_figures_dir,
         warnings=warnings,
+        md_builder=lambda work_dir: _build_topic_review_docx_markdown(
+            review_data,
+            work_dir=work_dir,
+            warnings=warnings,
+            allowed_figures_dir=allowed_figures_dir,
+        ),
     )

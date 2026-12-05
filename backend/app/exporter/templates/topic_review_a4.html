@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>{{ review.title }} - 跨单元总复习专题讲义</title>
+  <link rel="stylesheet" href="{{ katex_base_uri }}/katex.min.css" />
+  <style>{{ print_css | safe }}</style>
+</head>
+<body>
+  <main class="sheet-body">
+    <header class="guide-header">
+      <h1 class="guide-title">{{ review.title }} — 跨单元总复习专题讲义</h1>
+      <div class="guide-meta">
+        学段：{{ review.stage_label }} |
+        年级：{{ review.grade or "综合" }} |
+        学科：{{ review.subject }} |
+        版本：v{{ review.version }}
+      </div>
+      {% if review.scope_summary %}
+      <div class="guide-meta">覆盖范围：{{ review.scope_summary }}</div>
+      {% endif %}
+    </header>
+
+    <section class="guide-section">
+      <div class="section-header">一、跨单元知识网络导图</div>
+      {% if review.mindmap_tree %}
+      <div class="mindmap-tree">
+        {% for node in review.mindmap_tree %}
+        <div class="mindmap-node depth-{{ node.depth }}">{{ node.label }}</div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <pre><code>{{ review.mindmap_mermaid }}</code></pre>
+      {% endif %}
+    </section>
+
+    <section class="guide-section">
+      <div class="section-header">二、跨单元核心专题串联</div>
+      {% if review.cross_unit_themes %}
+        {% for item in review.cross_unit_themes %}
+        <article class="knowledge-card">
+          <div class="knowledge-card-title">
+            {{ loop.index }}. {{ item.title }}
+            {% if item.page_refs %}
+            <span class="page-ref-badge">{% for p in item.page_refs %}P{{ p }}{% if not loop.last %}, {% endif %}{% endfor %}</span>
+            {% endif %}
+          </div>
+          {% for field in item.fields %}
+          <div><strong>{{ field.label }}：</strong>{{ field.value_html | safe }}</div>
+          {% endfor %}
+        </article>
+        {% endfor %}
+      {% else %}
+      <p>暂无跨单元核心专题条目。</p>
+      {% endif %}
+    </section>
+
+    <section class="guide-section">
+      <div class="section-header">三、知识内在关联与综合迁移</div>
+      {% if review.key_connections %}
+        {% for item in review.key_connections %}
+        <article class="knowledge-card">
+          <div class="knowledge-card-title">{{ item.title }}</div>
+          {% for field in item.fields %}
+          <div><strong>{{ field.label }}：</strong>{{ field.value_html | safe }}</div>
+          {% endfor %}
+        </article>
+        {% endfor %}
+      {% else %}
+      <p>暂无知识内在关联条目。</p>
+      {% endif %}
+    </section>
+
+    <section class="guide-section">
+      <div class="section-header">四、跨单元高频易错对比</div>
+      {% if review.high_freq_pitfalls %}
+        {% for item in review.high_freq_pitfalls %}
+        <article class="knowledge-card">
+          <div class="knowledge-card-title">{{ item.title }}</div>
+          {% for field in item.fields %}
+          <div><strong>{{ field.label }}：</strong>{{ field.value_html | safe }}</div>
+          {% endfor %}
+        </article>
+        {% endfor %}
+      {% else %}
+      <p>暂无高频易错对比条目。</p>
+      {% endif %}
+    </section>
+
+    <section class="guide-section">
+      <div class="section-header">五、期中/期末冲刺备考策略</div>
+      {% if review.exam_sprint_strategy %}
+        {% for item in review.exam_sprint_strategy %}
+        <article class="knowledge-card">
+          <div class="knowledge-card-title">{{ item.title }}</div>
+          {% for field in item.fields %}
+          <div><strong>{{ field.label }}：</strong>{{ field.value_html | safe }}</div>
+          {% endfor %}
+        </article>
+        {% endfor %}
+      {% else %}
+      <p>暂无备考冲刺策略。</p>
+      {% endif %}
+    </section>
+
+    <section class="guide-section">
+      <div class="section-header">六、天津考情与命题提示</div>
+      {% if review.tianjin_exam_tips_html %}
+      <ul class="tips-list">
+        {% for tip_html in review.tianjin_exam_tips_html %}
+        <li>{{ tip_html | safe }}</li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p>暂无考情提示。</p>
+      {% endif %}
+    </section>
+
+    {% if review.figures %}
+    <section class="guide-section">
+      <div class="section-header">补充配图资料</div>
+      {% for fig in review.figures %}
+      <figure class="figure-box" style="width: {{ fig.width_percent }}%;">
+        {% if fig.source_type == "svg" %}
+        {{ fig.svg_content | safe }}
+        {% else %}
+        <img src="{{ fig.file_uri }}" alt="{{ fig.caption or '专题配图' }}" />
+        {% endif %}
+        {% if fig.caption %}
+        <figcaption class="figure-caption">{{ fig.caption }}</figcaption>
+        {% endif %}
+      </figure>
+      {% endfor %}
+    </section>
+    {% endif %}
+  </main>
+
+  <script src="{{ katex_base_uri }}/katex.min.js"></script>
+  <script src="{{ katex_base_uri }}/contrib/auto-render.min.js"></script>
+  <script>
+    (function () {
+      if (typeof renderMathInElement === "function") {
+        renderMathInElement(document.body, {
+          delimiters: [
+            { left: "$$", right: "$$", display: true },
+            { left: "$", right: "$", display: false },
+            { left: "\\(", right: "\\)", display: false },
+            { left: "\\[", right: "\\]", display: true }
+          ],
+          ignoredTags: ["script", "noscript", "style", "textarea", "pre", "code", "option"],
+          ignoredClasses: ["literal-dollar"],
+          throwOnError: false
+        });
+      }
+      window.__LEARNEASY_KATEX_READY = true;
+    })();
+  </script>
+</body>
+</html>

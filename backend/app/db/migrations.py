@@ -1,4 +1,4 @@
-"""SQLite 版本化迁移器：建立 LearnEasy 核心 15 张业务表与索引。"""
+"""SQLite 版本化迁移器：建立 LearnEasy 一期 15 张核心业务表及二期 V002 专题讲义表与索引。"""
 
 from __future__ import annotations
 
@@ -299,8 +299,33 @@ _INITIAL_SCHEMA_STATEMENTS: list[str] = [
     "CREATE INDEX IF NOT EXISTS idx_background_tasks_parent ON background_tasks (parent_task_id);",
 ]
 
+# 迁移 002：二期新增跨单元/跨册总复习专题讲义表及本地题库哈希/检索索引
+_V002_PHASE2_STATEMENTS: list[str] = [
+    # 16. 跨单元/跨册期中期末总复习专题讲义表
+    """
+    CREATE TABLE IF NOT EXISTS topic_review_guides (
+        id TEXT PRIMARY KEY,
+        title TEXT NOT NULL,
+        stage TEXT NOT NULL,
+        grade TEXT NOT NULL DEFAULT '',
+        subject TEXT NOT NULL,
+        unit_ids_json TEXT NOT NULL DEFAULT '[]',
+        sections_json TEXT NOT NULL DEFAULT '{}',
+        is_user_edited INTEGER NOT NULL DEFAULT 0,
+        version INTEGER NOT NULL DEFAULT 1,
+        previous_snapshot_json TEXT,
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    """,
+    "CREATE INDEX IF NOT EXISTS idx_question_bank_hash ON question_bank (content_hash);",
+    "CREATE INDEX IF NOT EXISTS idx_question_bank_lookup ON question_bank (stage, subject, question_type, difficulty);",
+    "CREATE INDEX IF NOT EXISTS idx_topic_review_stage_subject ON topic_review_guides (stage, subject);",
+]
+
 MIGRATIONS: list[tuple[int, str, list[str]]] = [
     (1, "001_initial_schema", _INITIAL_SCHEMA_STATEMENTS),
+    (2, "002_phase2_bank_and_topic_review", _V002_PHASE2_STATEMENTS),
 ]
 
 

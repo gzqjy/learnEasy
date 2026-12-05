@@ -6,10 +6,12 @@ import json
 import uuid
 from typing import Any
 
+from app.bank import BankQuestionRecord, BankSearchFilter, QuestionBankService
 from app.db.connection import DatabaseManager
 from app.diagram import DiagramManager
 from app.exam.models import (
     SCORE_TOLERANCE,
+    BankMixOptions,
     SpecTableItem,
     apply_pending_svg_assets,
     extract_first_present_str,
@@ -125,14 +127,40 @@ def _allocate_sub_scores(
     return allocated
 
 
+def _format_style_samples_block(style_samples: list[BankQuestionRecord]) -> str:
+    """将同段同科天津真题样本格式化为精炼命题风格参考文本，防止超长与照抄。"""
+    lines: list[str] = [
+        "以下为本地题库检索到的天津历年真题样本，仅供模仿设问口吻、题型结构与考查深度参考，严禁照抄原题题干、数据或选项："
+    ]
+    for idx, rec in enumerate(style_samples, start=1):
+        meta_parts = [f"题型={rec.question_type}", f"难度={rec.difficulty}"]
+        if rec.exam_year:
+            meta_parts.append(f"年份={rec.exam_year}")
+        if rec.district:
+            meta_parts.append(f"区县={rec.district}")
+        stem_preview = " ".join(rec.stem_md.split())
+        if len(stem_preview) > 220:
+            stem_preview = stem_preview[:217] + "..."
+        line = f"{idx}. [{' | '.join(meta_parts)}] 题干：{stem_preview}"
+        if rec.options:
+            opt_preview = " / ".join(" ".join(opt.split()) for opt in rec.options[:4])
+            if len(opt_preview) > 120:
+                opt_preview = opt_preview[:117] + "..."
+            line += f" | 选项示例：{opt_preview}"
+        lines.append(line)
+    return "\n".join(lines)
+
+
 def _build_section_generation_messages(
     *,
     exam_record: dict[str, Any],
     section_index: int,
     section_specs: list[SpecTableItem],
     unit_contexts: list[dict[str, Any]],
+    style_samples: list[BankQuestionRecord] | None = None,
+    already_drawn_stems: list[str] | None = None,
 ) -> list[dict[str, Any]]:
-    """构造单道大题的分层命题 Prompt（注入压缩知识点、未学禁区、材料/听力与配图规范）。"""
+    """构造单道大题的分层命题 Prompt（注入压缩知识点、未学禁区、真题风格样本与配图规范）。"""
     blueprint = exam_record["blueprint"]
     section_title = section_specs[0].section_title
     section_instructions = ""
@@ -172,6 +200,31 @@ def _build_section_generation_messages(
         for ctx in prioritized_contexts
     )
 
+    extra_sections: list[tuple[str, str]] = []
+    if style_samples:
+        extra_sections.append(
+            ("天津真题命题风格参考（严禁照抄原题）", _format_style_samples_block(style_samples))
+        )
+    if already_drawn_stems:
+        drawn_lines = "\n".join(
+            f"- {' '.join(stem.split())[:160]}" for stem in already_drawn_stems if stem.strip()
+        )
+        if drawn_lines:
+            extra_sections.append(
+                ("本大题已由题库抽取的题目（AI 补齐命题请避开雷同设问）", drawn_lines)
+            )
+
+    cn_section_nums = ("四", "五", "六")
+    extra_text = ""
+    for offset, (heading, body) in enumerate(extra_sections):
+        num_label = cn_section_nums[offset] if offset < len(cn_section_nums) else str(offset + 4)
+        extra_text += f"\n\n### {num_label}、{heading}\n{body}"
+    output_section_num = (
+        cn_section_nums[len(extra_sections)]
+        if len(extra_sections) < len(cn_section_nums)
+        else str(len(extra_sections) + 4)
+    )
+
     user_prompt = (
         f"请为试卷「{exam_record['title']}」命题第 {section_index + 1} 大题：{section_title}\n"
         f"学段：{exam_record['stage']} | 年级：{exam_record['grade']} | 学科：{exam_record['subject']} | "
@@ -181,7 +234,8 @@ def _build_section_generation_messages(
         + "\n".join(spec_lines)
         + f"\n\n### 二、跨册防超纲禁区\n{forbidden_block}"
         + f"\n\n### 三、已确认教材知识点与核心内容参考\n{knowledge_block}"
-        + "\n\n### 四、输出 JSON 结构与质量铁律\n"
+        + extra_text
+        + f"\n\n### {output_section_num}、输出 JSON 结构与质量铁律\n"
         "请只输出严格合法的 JSON 对象 `{\"items\": [...]}`，数组长度与细目表条目一一对应：\n"
         "1. 当细目表条目为普通单题（is_grouped=false）时，输出字段：\n"
         "   - item_no, question_type, score, difficulty, knowledge_tags（字符串数组）\n"
@@ -222,12 +276,14 @@ class QuestionGenerator:
         knowledge_engine: KnowledgeEngine,
         diagram_manager: DiagramManager,
         scope_planner: ScopePlanner | None = None,
+        bank_service: QuestionBankService | None = None,
     ) -> None:
         self._db = db
         self._llm_router = llm_router
         self._knowledge_engine = knowledge_engine
         self._diagram_manager = diagram_manager
         self._scope_planner = scope_planner
+        self._bank_service = bank_service
 
     def _load_exam_record(self, exam_id: str) -> dict[str, Any]:
         """优先经 ScopePlanner 或公共查询加载试卷详情、蓝图、细目表及禁区。"""
@@ -294,6 +350,8 @@ class QuestionGenerator:
         raw_payload: dict[str, Any] | list[Any],
         section_index: int,
         section_specs: list[SpecTableItem],
+        *,
+        spec_sort_orders: list[int] | None = None,
     ) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[tuple[str, str, str, str, int]]]:
         """解析单大题命题响应，返回 (待插入题组列表, 待插入题目列表, 待消毒SVG列表)。"""
         raw_entries = _extract_section_entries(raw_payload, section_specs)
@@ -315,11 +373,17 @@ class QuestionGenerator:
         else:
             ordered_pairs = list(zip(section_specs, raw_entries, strict=True))
 
+        resolved_orders = (
+            list(spec_sort_orders)
+            if spec_sort_orders is not None
+            else list(range(len(ordered_pairs)))
+        )
+
         groups_to_insert: list[dict[str, Any]] = []
         questions_to_insert: list[dict[str, Any]] = []
         pending_svgs: list[tuple[str, str, str, str, int]] = []
 
-        for top_sort_order, (spec, entry) in enumerate(ordered_pairs):
+        for top_sort_order, (spec, entry) in zip(resolved_orders, ordered_pairs, strict=True):
             if spec.is_grouped:
                 raw_subs = (
                     entry["sub_questions"]
@@ -465,9 +529,188 @@ class QuestionGenerator:
             "scoring_rubric_md": scoring_rubric_md,
             "figure_status": figure_status,
             "figure_hint": figure_hint,
+            "audit_status": "pending",
+            "audit_notes": "",
+            "source_bank_id": None,
             "sort_order": sort_order,
         }
         return row_dict, pending_svg
+
+    def _build_bank_question_row_dict(
+        self,
+        *,
+        bank_rec: BankQuestionRecord,
+        spec: SpecTableItem,
+        section_index: int,
+        sort_order: int,
+    ) -> dict[str, Any]:
+        """将命中的题库记录转换为写入 exam_questions 的字典（直接标记 passed 并关联 source_bank_id）。"""
+        knowledge_tags = normalize_knowledge_tags(
+            bank_rec.knowledge_tags, fallback=spec.knowledge_point
+        )
+        scoring_rubric_md = (bank_rec.scoring_rubric_md or "").strip() or f"答对得 {spec.score:g} 分。"
+        return {
+            "id": uuid.uuid4().hex,
+            "group_id": None,
+            "section_index": section_index,
+            "section_title": spec.section_title,
+            "question_type": bank_rec.question_type,
+            "score": float(spec.score),
+            "difficulty": bank_rec.difficulty,
+            "knowledge_tags_json": json.dumps(knowledge_tags, ensure_ascii=False),
+            "stem_md": bank_rec.stem_md,
+            "options_json": json.dumps(list(bank_rec.options), ensure_ascii=False),
+            "answer_md": bank_rec.answer_md,
+            "analysis_md": bank_rec.analysis_md,
+            "scoring_rubric_md": scoring_rubric_md,
+            "figure_status": "none",
+            "figure_hint": "",
+            "audit_status": "passed",
+            "audit_notes": "来自本地已核验题库/真题",
+            "source_bank_id": bank_rec.id,
+            "sort_order": sort_order,
+        }
+
+    def _collect_excluded_bank_ids(
+        self,
+        *,
+        exam_record: dict[str, Any],
+        bank_mix: BankMixOptions,
+        completed_set: set[int],
+    ) -> set[str]:
+        """收集本次抽题必须排除的题库 ID（显式排除 + 同段同科历史试卷已用 + 续跑已完成大题）。"""
+        excluded: set[str] = set(bank_mix.exclude_bank_ids)
+        with self._db.connect() as conn:
+            if bank_mix.avoid_history_duplicates:
+                hist_rows = conn.execute(
+                    """
+                    SELECT DISTINCT eq.source_bank_id
+                    FROM exam_questions eq
+                    INNER JOIN exams e ON e.id = eq.exam_id
+                    WHERE e.stage = ?
+                      AND e.subject = ?
+                      AND eq.exam_id != ?
+                      AND eq.source_bank_id IS NOT NULL
+                      AND TRIM(eq.source_bank_id) != ''
+                    """,
+                    (exam_record["stage"], exam_record["subject"], exam_record["id"]),
+                ).fetchall()
+                for row in hist_rows:
+                    excluded.add(str(row["source_bank_id"]))
+
+            if completed_set:
+                placeholders = ",".join("?" for _ in completed_set)
+                cur_rows = conn.execute(
+                    f"""
+                    SELECT DISTINCT source_bank_id
+                    FROM exam_questions
+                    WHERE exam_id = ?
+                      AND section_index IN ({placeholders})
+                      AND source_bank_id IS NOT NULL
+                      AND TRIM(source_bank_id) != ''
+                    """,
+                    [exam_record["id"], *sorted(completed_set)],
+                ).fetchall()
+                for row in cur_rows:
+                    excluded.add(str(row["source_bank_id"]))
+        return excluded
+
+    def _draw_bank_questions_for_section(
+        self,
+        *,
+        exam_record: dict[str, Any],
+        section_specs: list[SpecTableItem],
+        bank_mix: BankMixOptions,
+        excluded_bank_ids: set[str],
+    ) -> dict[int, BankQuestionRecord]:
+        """按细目表普通单题槽位比例从题库抽取不重复的同段同科同题型题目。"""
+        if self._bank_service is None or bank_mix.bank_mix_ratio <= 0.0:
+            return {}
+
+        eligible_indices = [
+            idx for idx, spec in enumerate(section_specs) if not spec.is_grouped
+        ]
+        if not eligible_indices:
+            return {}
+
+        target_count = min(
+            len(eligible_indices),
+            max(0, round(len(eligible_indices) * bank_mix.bank_mix_ratio)),
+        )
+        if target_count <= 0:
+            return {}
+
+        unit_title_by_id = {
+            str(u["unit_id"]): str(u.get("title") or "")
+            for u in exam_record.get("source_units", [])
+            if isinstance(u, dict) and u.get("unit_id")
+        }
+
+        drawn_by_idx: dict[int, BankQuestionRecord] = {}
+        # 先按精确难度匹配，若同段同科同题型余量不足再放宽难度补足配额，绝不跨学段/跨学科抽题
+        for use_exact_difficulty in (True, False):
+            if len(drawn_by_idx) >= target_count:
+                break
+            for idx in eligible_indices:
+                if len(drawn_by_idx) >= target_count:
+                    break
+                if idx in drawn_by_idx:
+                    continue
+                spec = section_specs[idx]
+                unit_title = unit_title_by_id.get(spec.unit_id, "")
+                slot_tags = [t for t in (spec.knowledge_point, unit_title) if t]
+                candidates = self._bank_service.select_for_slot(
+                    stage=exam_record["stage"],
+                    subject=exam_record["subject"],
+                    question_type=spec.question_type,
+                    difficulty=spec.difficulty if use_exact_difficulty else None,
+                    unit_tags=slot_tags,
+                    exclude_ids=excluded_bank_ids,
+                    prefer_real_exam=bank_mix.prefer_real_exam,
+                    limit=1,
+                )
+                if candidates:
+                    chosen = candidates[0]
+                    drawn_by_idx[idx] = chosen
+                    excluded_bank_ids.add(chosen.id)
+        return drawn_by_idx
+
+    def _select_style_samples_for_section(
+        self,
+        *,
+        exam_record: dict[str, Any],
+        section_specs: list[SpecTableItem],
+        bank_mix: BankMixOptions,
+        drawn_bank_ids: set[str],
+    ) -> list[BankQuestionRecord]:
+        """从本地题库检索最多 max_style_samples 道同段同科 tj_real_exam 天津真题作为命题风格参考。"""
+        if (
+            self._bank_service is None
+            or not bank_mix.inject_style_samples
+            or bank_mix.max_style_samples <= 0
+        ):
+            return []
+
+        candidates = self._bank_service.search_questions(
+            BankSearchFilter(
+                stage=exam_record["stage"],
+                subject=exam_record["subject"],
+                source_origin="tj_real_exam",
+                limit=max(50, bank_mix.max_style_samples * 5),
+            )
+        )
+        if not candidates:
+            return []
+
+        target_qtypes = {spec.question_type for spec in section_specs}
+        ranked = sorted(
+            candidates,
+            key=lambda rec: (
+                0 if rec.question_type in target_qtypes else 1,
+                0 if rec.id not in drawn_bank_ids else 1,
+            ),
+        )
+        return ranked[: bank_mix.max_style_samples]
 
     def _persist_section_items(
         self,
@@ -517,8 +760,9 @@ class QuestionGenerator:
                         id, exam_id, group_id, section_index, section_title, question_no,
                         question_type, score, difficulty, knowledge_tags_json, stem_md,
                         options_json, answer_md, analysis_md, scoring_rubric_md,
-                        figure_status, figure_hint, audit_status, audit_notes, sort_order
-                    ) VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', '', ?)
+                        figure_status, figure_hint, audit_status, audit_notes,
+                        source_bank_id, sort_order
+                    ) VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
                         q["id"],
@@ -537,6 +781,9 @@ class QuestionGenerator:
                         q["scoring_rubric_md"],
                         q["figure_status"],
                         q["figure_hint"],
+                        q.get("audit_status", "pending"),
+                        q.get("audit_notes", ""),
+                        q.get("source_bank_id"),
                         q["sort_order"],
                     ),
                 )
@@ -549,8 +796,17 @@ class QuestionGenerator:
         exam_id: str,
         *,
         task_ctx: TaskContext | None = None,
+        bank_mix: BankMixOptions | None = None,
     ) -> dict[str, Any]:
-        """按细目表大题分组命题，逐大题即时落库并更新检查点，全部完成后重排连续题号。"""
+        """按细目表大题分组命题，支持可选题库混排抽题、历史防重、真题风格样本注入与断点续跑。"""
+        effective_mix: BankMixOptions | None = None
+        if bank_mix is not None and self._bank_service is not None:
+            effective_mix = (
+                bank_mix
+                if isinstance(bank_mix, BankMixOptions)
+                else BankMixOptions.model_validate(bank_mix)
+            )
+
         exam_record = self._load_exam_record(exam_id)
         spec_table: list[SpecTableItem] = list(exam_record["spec_table"])
         if not spec_table:
@@ -590,6 +846,16 @@ class QuestionGenerator:
                 conn.execute("DELETE FROM exam_questions WHERE exam_id = ?", (exam_record["id"],))
                 conn.execute("DELETE FROM exam_question_groups WHERE exam_id = ?", (exam_record["id"],))
 
+        excluded_bank_ids: set[str] = (
+            self._collect_excluded_bank_ids(
+                exam_record=exam_record,
+                bank_mix=effective_mix,
+                completed_set=completed_set,
+            )
+            if (effective_mix is not None and effective_mix.bank_mix_ratio > 0.0)
+            else set()
+        )
+
         if task_ctx is not None:
             task_ctx.update_progress(
                 0,
@@ -621,24 +887,81 @@ class QuestionGenerator:
                     )
                 continue
 
-            messages = _build_section_generation_messages(
-                exam_record=exam_record,
-                section_index=sec_idx,
-                section_specs=sec_specs,
-                unit_contexts=unit_contexts,
-            )
-            raw_payload, usage = await self._llm_router.chat_json("generation", messages)
-            total_usage.add(usage)
+            drawn_by_idx: dict[int, BankQuestionRecord] = {}
+            if effective_mix is not None and effective_mix.bank_mix_ratio > 0.0:
+                drawn_by_idx = self._draw_bank_questions_for_section(
+                    exam_record=exam_record,
+                    section_specs=sec_specs,
+                    bank_mix=effective_mix,
+                    excluded_bank_ids=excluded_bank_ids,
+                )
 
-            groups, questions, pending_svgs = self._parse_section_payload(
-                raw_payload, sec_idx, sec_specs
+            drawn_bank_ids = [rec.id for rec in drawn_by_idx.values()]
+            ai_pairs = [
+                (idx, spec) for idx, spec in enumerate(sec_specs) if idx not in drawn_by_idx
+            ]
+
+            usage: TokenUsage | None = None
+            ai_groups: list[dict[str, Any]] = []
+            ai_questions: list[dict[str, Any]] = []
+            pending_svgs: list[tuple[str, str, str, str, int]] = []
+
+            if ai_pairs:
+                ai_specs = [spec for _, spec in ai_pairs]
+                ai_sort_orders = [idx for idx, _ in ai_pairs]
+                style_samples = (
+                    self._select_style_samples_for_section(
+                        exam_record=exam_record,
+                        section_specs=ai_specs,
+                        bank_mix=effective_mix,
+                        drawn_bank_ids=set(drawn_bank_ids),
+                    )
+                    if effective_mix is not None
+                    else []
+                )
+                drawn_stems = [
+                    drawn_by_idx[idx].stem_md
+                    for idx in sorted(drawn_by_idx.keys())
+                ]
+                messages = _build_section_generation_messages(
+                    exam_record=exam_record,
+                    section_index=sec_idx,
+                    section_specs=ai_specs,
+                    unit_contexts=unit_contexts,
+                    style_samples=style_samples or None,
+                    already_drawn_stems=drawn_stems or None,
+                )
+                raw_payload, usage = await self._llm_router.chat_json("generation", messages)
+                total_usage.add(usage)
+
+                ai_groups, ai_questions, pending_svgs = self._parse_section_payload(
+                    raw_payload,
+                    sec_idx,
+                    ai_specs,
+                    spec_sort_orders=ai_sort_orders,
+                )
+
+            bank_questions = [
+                self._build_bank_question_row_dict(
+                    bank_rec=drawn_by_idx[idx],
+                    spec=sec_specs[idx],
+                    section_index=sec_idx,
+                    sort_order=idx,
+                )
+                for idx in sorted(drawn_by_idx.keys())
+            ]
+            combined_questions = sorted(
+                [*bank_questions, *ai_questions],
+                key=lambda item: (int(item["sort_order"]), 0 if item["group_id"] is None else 1),
             )
 
             # 若此前有失败残留，先清理对应大题旧配图再原子写入本大题
             self._delete_section_figures(exam_record["id"], sec_idx)
             self._persist_section_items(
-                exam_record["id"], sec_idx, groups, questions, pending_svgs
+                exam_record["id"], sec_idx, ai_groups, combined_questions, pending_svgs
             )
+            if drawn_bank_ids and self._bank_service is not None:
+                self._bank_service.increment_used_count(drawn_bank_ids)
 
             if sec_idx not in completed_set:
                 completed_set.add(sec_idx)
@@ -666,6 +989,18 @@ class QuestionGenerator:
                 (exam_record["id"],),
             ).fetchone()
             group_count = int(group_cnt_row["cnt"]) if group_cnt_row is not None else 0
+            source_stat_row = conn.execute(
+                """
+                SELECT
+                    COALESCE(SUM(CASE WHEN source_bank_id IS NOT NULL AND TRIM(source_bank_id) != '' THEN 1 ELSE 0 END), 0) AS bank_cnt,
+                    COALESCE(SUM(CASE WHEN source_bank_id IS NULL OR TRIM(source_bank_id) = '' THEN 1 ELSE 0 END), 0) AS ai_cnt
+                FROM exam_questions
+                WHERE exam_id = ?
+                """,
+                (exam_record["id"],),
+            ).fetchone()
+            bank_drawn_count = int(source_stat_row["bank_cnt"]) if source_stat_row is not None else 0
+            ai_generated_count = int(source_stat_row["ai_cnt"]) if source_stat_row is not None else 0
             conn.execute(
                 "UPDATE exams SET status = 'generated' WHERE id = ?",
                 (exam_record["id"],),
@@ -677,5 +1012,7 @@ class QuestionGenerator:
             "question_count": len(assignments),
             "group_count": group_count,
             "total_score": total_score,
+            "bank_drawn_count": bank_drawn_count,
+            "ai_generated_count": ai_generated_count,
             "token_usage": total_usage.model_dump(),
         }

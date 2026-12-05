@@ -1,0 +1,649 @@
+/* Task P2-5: A3 横向双栏试卷与 A4 标准化答题卡印刷级样式（100% 离线字体与无外网依赖） */
+
+@page {
+  size: A3 landscape;
+  margin: 12mm 14mm 12mm 14mm;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background: #ffffff;
+  color: #111827;
+  font-family: "AR PL UMing CN", "Noto Sans CJK SC", "WenQuanYi Zen Hei", serif;
+  font-size: 10pt;
+  line-height: 1.6;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+/* ==================== A3 左侧装订密封线 ==================== */
+.seal-line {
+  position: fixed;
+  left: 0;
+  top: 4mm;
+  bottom: 4mm;
+  width: 13mm;
+  border-right: 1px dashed #475569;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: center;
+  padding: 2mm 1mm;
+  color: #334155;
+  font-size: 7.5pt;
+  line-height: 1.25;
+  overflow: hidden;
+}
+
+.seal-line-text,
+.seal-line-fields {
+  writing-mode: vertical-rl;
+  text-orientation: mixed;
+  letter-spacing: 0.5px;
+  white-space: nowrap;
+}
+
+.sheet-body {
+  width: 100%;
+}
+
+.sheet-body.with-seal {
+  padding-left: 17mm;
+}
+
+/* ==================== 标准中文试卷卷头（A3 横向通栏） ==================== */
+.exam-header {
+  text-align: center;
+  border-bottom: 2px solid #0f172a;
+  padding-bottom: 6px;
+  margin-bottom: 10px;
+}
+
+.exam-title {
+  margin: 0 0 4px 0;
+  font-size: 16.5pt;
+  font-weight: 700;
+  letter-spacing: 1px;
+  color: #0f172a;
+}
+
+.exam-meta {
+  font-size: 9pt;
+  color: #334155;
+  margin-bottom: 6px;
+}
+
+.variant-badge {
+  display: inline-block;
+  padding: 1px 8px;
+  border: 1px solid #334155;
+  border-radius: 3px;
+  font-size: 8.5pt;
+  font-weight: 600;
+  margin-left: 6px;
+}
+
+.variant-badge.teacher {
+  background: #fef2f2;
+  color: #991b1b;
+  border-color: #b91c1c;
+}
+
+.header-row-compact {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-top: 4px;
+}
+
+.candidate-bar {
+  flex: 1 1 auto;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 9pt;
+  padding: 5px 10px;
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+}
+
+.score-box-table {
+  width: auto;
+  min-width: 240px;
+  border-collapse: collapse;
+  font-size: 9pt;
+  margin: 4px auto 0 auto;
+}
+
+.score-box-table th,
+.score-box-table td {
+  border: 1px solid #334155;
+  text-align: center;
+  padding: 3px 8px;
+  min-width: 32px;
+}
+
+.score-box-table th {
+  background: #f1f5f9;
+  font-weight: 600;
+}
+
+.score-box-table td.score-cell {
+  height: 22px;
+}
+
+/* 教师卷双向细目表（双栏前全宽展示） */
+.spec-table-block {
+  margin-bottom: 10px;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.spec-table,
+.md-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 6px 0 10px 0;
+  font-size: 8.5pt;
+}
+
+.spec-table th,
+.spec-table td,
+.md-table th,
+.md-table td {
+  border: 1px solid #64748b;
+  padding: 3px 6px;
+  text-align: left;
+  vertical-align: top;
+}
+
+.spec-table th,
+.md-table th {
+  background: #f1f5f9;
+  font-weight: 600;
+}
+
+/* ==================== A3 双栏正文容器与防跨栏撕裂 ==================== */
+.a3-columns {
+  column-count: 2;
+  -webkit-column-count: 2;
+  column-gap: 14mm;
+  -webkit-column-gap: 14mm;
+  column-rule: 1px dashed #64748b;
+  -webkit-column-rule: 1px dashed #64748b;
+  column-fill: balance;
+}
+
+.section-block {
+  margin-bottom: 10px;
+}
+
+.section-header {
+  font-size: 11pt;
+  font-weight: 700;
+  color: #0f172a;
+  background: #f1f5f9;
+  border-left: 4px solid #1e293b;
+  padding: 3px 8px;
+  margin: 8px 0 6px 0;
+  break-after: avoid;
+  page-break-after: avoid;
+  -webkit-column-break-after: avoid;
+}
+
+.section-instructions {
+  font-size: 9pt;
+  color: #475569;
+  margin: 0 0 6px 4px;
+  break-after: avoid;
+  page-break-after: avoid;
+  -webkit-column-break-after: avoid;
+}
+
+.question-group-block {
+  margin-bottom: 10px;
+}
+
+.question-group-header {
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  padding: 6px 8px;
+  margin-bottom: 6px;
+  border-radius: 3px;
+  break-inside: avoid;
+  page-break-inside: avoid;
+  -webkit-column-break-inside: avoid;
+  break-after: avoid;
+  page-break-after: avoid;
+  -webkit-column-break-after: avoid;
+}
+
+.group-title {
+  font-weight: 700;
+  font-size: 10pt;
+  margin-bottom: 3px;
+  color: #0f172a;
+}
+
+.listening-script-box {
+  margin-top: 6px;
+  padding: 5px 8px;
+  border: 1px dashed #2563eb;
+  background: #eff6ff;
+  font-size: 9pt;
+  break-inside: avoid;
+  page-break-inside: avoid;
+  -webkit-column-break-inside: avoid;
+}
+
+.question-item {
+  margin-bottom: 8px;
+  padding-bottom: 4px;
+  break-inside: avoid;
+  page-break-inside: avoid;
+  -webkit-column-break-inside: avoid;
+}
+
+.question-stem {
+  margin-bottom: 3px;
+}
+
+.question-no {
+  font-weight: 700;
+}
+
+.question-score {
+  color: #334155;
+  font-size: 9pt;
+}
+
+.question-stem-body p:first-child {
+  display: inline;
+  margin: 0;
+}
+
+.question-stem-body p {
+  margin: 3px 0;
+}
+
+.options-list {
+  list-style: none;
+  margin: 3px 0 5px 16px;
+  padding: 0;
+}
+
+.options-list li {
+  margin: 1.5px 0;
+}
+
+.figure-box {
+  margin: 6px auto;
+  text-align: center;
+  break-inside: avoid;
+  page-break-inside: avoid;
+  -webkit-column-break-inside: avoid;
+}
+
+.figure-box img,
+.figure-box svg {
+  max-width: 100%;
+  height: auto;
+  display: block;
+  margin: 0 auto;
+}
+
+.figure-caption {
+  font-size: 8.5pt;
+  color: #475569;
+  margin-top: 3px;
+}
+
+.manual-figure-placeholder {
+  margin: 5px 0;
+  padding: 8px;
+  border: 1px dashed #94a3b8;
+  text-align: center;
+  color: #64748b;
+  font-size: 8.5pt;
+}
+
+.answer-blank-area {
+  margin: 4px 0 4px 14px;
+  break-inside: avoid;
+  page-break-inside: avoid;
+  -webkit-column-break-inside: avoid;
+}
+
+.answer-blank-line {
+  height: 20px;
+  border-bottom: 1px solid #cbd5e1;
+  width: 100%;
+}
+
+.teacher-solution-box {
+  margin: 5px 0 4px 12px;
+  padding: 5px 8px;
+  border-left: 3px solid #0284c7;
+  background: #f0f9ff;
+  font-size: 9pt;
+  break-inside: avoid;
+  page-break-inside: avoid;
+  -webkit-column-break-inside: avoid;
+}
+
+.solution-row {
+  margin: 2px 0;
+}
+
+.solution-row p:first-child {
+  display: inline;
+  margin: 0;
+}
+
+.katex {
+  font-size: 1em;
+}
+
+.math-block {
+  margin: 5px 0;
+  text-align: center;
+  break-inside: avoid;
+  page-break-inside: avoid;
+  -webkit-column-break-inside: avoid;
+}
+
+.literal-dollar {
+  font-family: inherit;
+}
+
+pre {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  padding: 5px 7px;
+  font-size: 8.5pt;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+code {
+  font-family: monospace;
+  font-size: 8.5pt;
+}
+
+blockquote {
+  margin: 4px 0;
+  padding: 4px 8px;
+  border-left: 3px solid #94a3b8;
+  background: #f8fafc;
+}
+
+/* ==================== A4 标准化配套答题卡样式 ==================== */
+.answer-sheet-body {
+  width: 100%;
+  font-size: 9.5pt;
+  line-height: 1.45;
+}
+
+.answer-sheet-header {
+  text-align: center;
+  border-bottom: 2px solid #0f172a;
+  padding-bottom: 5px;
+  margin-bottom: 8px;
+}
+
+.answer-sheet-title {
+  margin: 0 0 3px 0;
+  font-size: 15pt;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.answer-sheet-subtitle {
+  font-size: 9pt;
+  color: #334155;
+}
+
+.sheet-top-grid {
+  display: flex;
+  justify-content: space-between;
+  align-items: stretch;
+  gap: 10px;
+  margin-bottom: 10px;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.sheet-info-col {
+  flex: 1 1 56%;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.candidate-info-box {
+  border: 1px solid #1e293b;
+  padding: 6px 8px;
+  background: #ffffff;
+}
+
+.candidate-fields-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 10px;
+  font-size: 9pt;
+}
+
+.candidate-field-line {
+  border-bottom: 1px solid #475569;
+  padding-bottom: 1px;
+  min-height: 18px;
+}
+
+.absent-mark-row {
+  margin-top: 6px;
+  padding-top: 4px;
+  border-top: 1px dashed #94a3b8;
+  display: flex;
+  justify-content: space-between;
+  font-size: 8.5pt;
+  color: #334155;
+}
+
+.notice-box {
+  border: 1px solid #475569;
+  background: #f8fafc;
+  padding: 6px 8px;
+  font-size: 8pt;
+  line-height: 1.4;
+  flex: 1 1 auto;
+}
+
+.notice-title {
+  font-weight: 700;
+  font-size: 8.5pt;
+  margin-bottom: 2px;
+  color: #0f172a;
+}
+
+.notice-list {
+  margin: 0;
+  padding-left: 16px;
+}
+
+.notice-list li {
+  margin: 1px 0;
+}
+
+.ticket-matrix-col {
+  flex: 0 0 42%;
+  border: 1px solid #1e293b;
+  padding: 5px 6px;
+  background: #ffffff;
+}
+
+.ticket-title {
+  text-align: center;
+  font-weight: 700;
+  font-size: 9pt;
+  margin-bottom: 4px;
+  color: #0f172a;
+}
+
+.ticket-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 7.5pt;
+}
+
+.ticket-table th {
+  border: 1px solid #334155;
+  height: 18px;
+  background: #ffffff;
+}
+
+.ticket-table td {
+  border: 1px solid #cbd5e1;
+  text-align: center;
+  padding: 1px 0;
+  font-family: monospace;
+  color: #334155;
+}
+
+.sheet-section-box {
+  border: 1px solid #1e293b;
+  margin-bottom: 10px;
+  padding: 6px 8px;
+}
+
+.sheet-section-title {
+  font-weight: 700;
+  font-size: 10pt;
+  color: #0f172a;
+  background: #f1f5f9;
+  border-left: 4px solid #1e293b;
+  padding: 3px 8px;
+  margin-bottom: 7px;
+  break-after: avoid;
+  page-break-after: avoid;
+}
+
+/* 客观选择题按 5 题一组填涂矩阵 */
+.omr-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.omr-pack {
+  width: calc(33.333% - 6px);
+  min-width: 160px;
+  border: 1px solid #94a3b8;
+  border-collapse: collapse;
+  background: #ffffff;
+  font-size: 8.5pt;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.omr-pack td {
+  border-bottom: 1px dashed #e2e8f0;
+  padding: 3px 5px;
+  vertical-align: middle;
+}
+
+.omr-pack tr:last-child td {
+  border-bottom: none;
+}
+
+.omr-qno {
+  width: 28px;
+  font-weight: 700;
+  text-align: right;
+  color: #0f172a;
+  padding-right: 6px;
+}
+
+.omr-bubbles {
+  white-space: nowrap;
+}
+
+.omr-bubble {
+  display: inline-block;
+  margin-right: 4px;
+  font-family: monospace;
+  font-size: 8.5pt;
+  color: #1e293b;
+}
+
+/* 填空题带编号作答横线区 */
+.fill-blank-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.fill-blank-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 2px 0;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.fill-blank-label {
+  flex: 0 0 auto;
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.fill-blank-line {
+  flex: 1 1 auto;
+  border-bottom: 1px solid #334155;
+  height: 18px;
+}
+
+/* 主观解答题与写作题独立大边框答题区 */
+.subjective-answer-box {
+  border: 1.2px solid #1e293b;
+  border-radius: 2px;
+  margin-bottom: 10px;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.subjective-box-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: #f8fafc;
+  border-bottom: 1px solid #94a3b8;
+  padding: 4px 8px;
+  font-size: 9pt;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.subjective-score-tag {
+  font-weight: 400;
+  font-size: 8.5pt;
+  color: #475569;
+}
+
+.subjective-box-body {
+  padding: 6px 10px;
+}
+
+.subjective-guide-line {
+  height: 22px;
+  border-bottom: 1px dashed #cbd5e1;
+  width: 100%;
+}

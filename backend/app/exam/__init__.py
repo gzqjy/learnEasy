@@ -3,6 +3,7 @@
 from app.exam.auditor import ExamAuditor
 from app.exam.editor import ExamEditor
 from app.exam.models import (
+    BankMixOptions,
     Difficulty,
     ExamType,
     ScopePreflightReport,
@@ -14,6 +15,7 @@ from app.exam.scope_planner import ScopePlanner
 from app.exam.spec_generator import SpecGenerator
 
 __all__ = [
+    "BankMixOptions",
     "Difficulty",
     "ExamAuditor",
     "ExamEditor",

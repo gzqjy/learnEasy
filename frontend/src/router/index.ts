@@ -3,6 +3,7 @@ import BookshelfView from '@/views/BookshelfView.vue';
 import TextbookWorkspaceView from '@/views/TextbookWorkspaceView.vue';
 import KnowledgeEditorView from '@/views/KnowledgeEditorView.vue';
 import ExamStudioView from '@/views/ExamStudioView.vue';
+import QuestionBankView from '@/views/QuestionBankView.vue';
 import SettingsView from '@/views/SettingsView.vue';
 
 const router = createRouter({
@@ -22,11 +23,17 @@ const router = createRouter({
       meta: { title: '教材目录与解析校对台' },
     },
     {
-      path: '/knowledge/:unitId',
+      path: '/knowledge/:unitId?',
       name: 'knowledge-editor',
       component: KnowledgeEditorView,
       props: true,
-      meta: { title: '六大板块知识点讲义' },
+      meta: { title: '知识点讲义与专题复习' },
+    },
+    {
+      path: '/bank',
+      name: 'question-bank',
+      component: QuestionBankView,
+      meta: { title: '本地题库与天津真题' },
     },
     {
       path: '/exams/:examId?',

@@ -305,6 +305,58 @@ class WorkedExampleItem(BaseModel):
         return _coerce_str(value)
 
 
+def _normalize_dict_items_list(value: Any, *, allow_single_str: bool = False) -> list[dict[str, Any]]:
+    """将结构化板块输入统一规范化为字典列表（兼容纯文本条目自动包装）。"""
+    if value is None:
+        return []
+    if allow_single_str and isinstance(value, str):
+        text = value.strip()
+        return [{"title": text, "description": text}] if text else []
+    if not isinstance(value, list):
+        raise ValueError("结构化板块内容必须为列表结构")
+    normalized: list[dict[str, Any]] = []
+    for item in value:
+        if isinstance(item, dict):
+            normalized.append(dict(item))
+        elif isinstance(item, str):
+            text = item.strip()
+            if text:
+                normalized.append({"title": text, "description": text})
+        else:
+            raise ValueError("列表条目必须为字典或非空文本")
+    return normalized
+
+
+def _normalize_exam_tips_list(value: Any) -> list[str]:
+    """将天津考情提示统一规范化为非空字符串列表。"""
+    if value is None:
+        return []
+    if isinstance(value, str):
+        text = value.strip()
+        return [text] if text else []
+    if not isinstance(value, list):
+        raise ValueError("天津考情提示板块必须为字符串列表")
+
+    tips: list[str] = []
+    for item in value:
+        if isinstance(item, str):
+            text = item.strip()
+            if text:
+                tips.append(text)
+        elif isinstance(item, dict):
+            raw_text = (
+                item.get("tip")
+                or item.get("content")
+                or item.get("title")
+                or item.get("description")
+                or ""
+            )
+            text = _coerce_str(raw_text)
+            if text:
+                tips.append(text)
+    return tips
+
+
 class KnowledgeSections(BaseModel):
     """知识点与重难点讲义六大标准结构化板块模型。"""
 
@@ -334,48 +386,43 @@ class KnowledgeSections(BaseModel):
     @field_validator("key_difficulties", "common_pitfalls", mode="before")
     @classmethod
     def _normalize_dict_items(cls, value: Any) -> list[dict[str, Any]]:
-        if value is None:
-            return []
-        if not isinstance(value, list):
-            raise ValueError("重难点与易错点板块必须为列表结构")
-        normalized: list[dict[str, Any]] = []
-        for item in value:
-            if isinstance(item, dict):
-                normalized.append(dict(item))
-            elif isinstance(item, str):
-                text = item.strip()
-                if text:
-                    normalized.append({"title": text, "description": text})
-            else:
-                raise ValueError("重难点与易错点列表条目必须为字典或非空文本")
-        return normalized
+        return _normalize_dict_items_list(value)
 
     @field_validator("tianjin_exam_tips", mode="before")
     @classmethod
     def _normalize_exam_tips(cls, value: Any) -> list[str]:
-        if value is None:
-            return []
-        if isinstance(value, str):
-            text = value.strip()
-            return [text] if text else []
-        if not isinstance(value, list):
-            raise ValueError("天津考情提示板块必须为字符串列表")
+        return _normalize_exam_tips_list(value)
 
-        tips: list[str] = []
-        for item in value:
-            if isinstance(item, str):
-                text = item.strip()
-                if text:
-                    tips.append(text)
-            elif isinstance(item, dict):
-                raw_text = (
-                    item.get("tip")
-                    or item.get("content")
-                    or item.get("title")
-                    or item.get("description")
-                    or ""
-                )
-                text = _coerce_str(raw_text)
-                if text:
-                    tips.append(text)
-        return tips
+
+class TopicReviewSections(BaseModel):
+    """跨单元/跨册期中期末总复习专题讲义六大结构化板块模型。"""
+
+    model_config = ConfigDict(extra="ignore")
+
+    mindmap_mermaid: str
+    cross_unit_themes: list[dict[str, Any]] = Field(default_factory=list)
+    key_connections: list[dict[str, Any]] = Field(default_factory=list)
+    high_freq_pitfalls: list[dict[str, Any]] = Field(default_factory=list)
+    exam_sprint_strategy: list[dict[str, Any]] = Field(default_factory=list)
+    tianjin_exam_tips: list[str] = Field(default_factory=list)
+
+    @field_validator("mindmap_mermaid", mode="before")
+    @classmethod
+    def _guard_mindmap(cls, value: Any) -> str:
+        return guard_mermaid_syntax(value, fallback_title="跨单元专题知识网络")
+
+    @field_validator(
+        "cross_unit_themes",
+        "key_connections",
+        "high_freq_pitfalls",
+        "exam_sprint_strategy",
+        mode="before",
+    )
+    @classmethod
+    def _normalize_topic_dict_items(cls, value: Any) -> list[dict[str, Any]]:
+        return _normalize_dict_items_list(value, allow_single_str=True)
+
+    @field_validator("tianjin_exam_tips", mode="before")
+    @classmethod
+    def _normalize_exam_tips(cls, value: Any) -> list[str]:
+        return _normalize_exam_tips_list(value)

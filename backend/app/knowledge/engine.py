@@ -8,7 +8,7 @@ import uuid
 from typing import Any, Literal
 
 from app.db.connection import DatabaseManager
-from app.knowledge.models import KnowledgeSections, UnitNotParsedError
+from app.knowledge.models import KnowledgeSections, TopicReviewSections, UnitNotParsedError
 from app.llm import LLMRouter
 
 GranularityType = Literal["unit", "lesson"]
@@ -207,6 +207,85 @@ def _row_to_guide_dict(row: sqlite3.Row) -> dict[str, Any]:
         "has_previous_snapshot": bool(row["previous_snapshot_json"]),
         "updated_at": str(row["updated_at"]),
     }
+
+
+def _row_to_topic_review_dict(row: sqlite3.Row) -> dict[str, Any]:
+    """将 topic_review_guides 数据库行转换为统一业务字典。"""
+    raw_unit_ids = json.loads(str(row["unit_ids_json"] or "[]"))
+    unit_ids = [str(uid) for uid in raw_unit_ids if str(uid).strip()] if isinstance(raw_unit_ids, list) else []
+    raw_sections = json.loads(str(row["sections_json"] or "{}"))
+    sections = TopicReviewSections.model_validate(raw_sections)
+    return {
+        "id": str(row["id"]),
+        "title": str(row["title"]),
+        "stage": str(row["stage"]),
+        "grade": str(row["grade"]),
+        "subject": str(row["subject"]),
+        "unit_ids": unit_ids,
+        "sections": sections.model_dump(),
+        "is_user_edited": bool(row["is_user_edited"]),
+        "version": int(row["version"]),
+        "has_previous_snapshot": bool(row["previous_snapshot_json"]),
+        "created_at": str(row["created_at"]),
+        "updated_at": str(row["updated_at"]),
+    }
+
+
+def _build_topic_review_prompt(
+    *,
+    title: str,
+    stage: str,
+    grade: str,
+    subject: str,
+    unit_records: list[dict[str, Any]],
+    compressed_contexts: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    """构造跨单元/跨册期中期末总复习专题讲义生成提示词。"""
+    unit_lookup = {rec["unit_id"]: rec for rec in unit_records}
+    scope_lines: list[str] = []
+    for rec in unit_records:
+        book_desc = f"{rec['textbook_title']}（{rec['publisher_version']} {rec['grade']}{rec['term']}）"
+        scope_lines.append(
+            f"- {book_desc} -> {rec['unit_title']}（第 {rec['start_page']}-{rec['end_page']} 页）"
+        )
+
+    context_blocks: list[str] = []
+    for ctx in compressed_contexts:
+        rec = unit_lookup.get(ctx["unit_id"], {})
+        book_tag = rec.get("textbook_title") or ctx["textbook_id"]
+        edited_tag = " [教师已修订]" if ctx.get("is_user_edited") else ""
+        context_blocks.append(
+            f"【教材：{book_tag}{edited_tag} | 来源：{ctx['source_kind']}】\n{ctx['summary_md']}"
+        )
+
+    user_content = "\n\n".join(
+        [
+            f"专题讲义标题：{title}\n学段：{stage} | 年级：{grade or '综合'} | 学科：{subject}",
+            "覆盖教材与单元范围：\n" + "\n".join(scope_lines),
+            "各单元知识点与教材摘要：\n" + "\n\n".join(context_blocks),
+            (
+                "请基于以上跨单元/跨册知识内容进行深度横向串联与期末总复习提炼，严格输出合法 JSON 对象，"
+                "必须精确包含以下 6 个字段：\n"
+                "1. mindmap_mermaid: 字符串，规范 Mermaid 跨单元知识网络源码（使用 mindmap 或 flowchart TD 开头，严禁包含 HTML 标签）；\n"
+                "2. cross_unit_themes: 对象数组，每项含 title, summary, unit_titles（列表）, core_ideas（列表）；\n"
+                "3. key_connections: 对象数组，每项含 title, from_topic, to_topic, connection；\n"
+                "4. high_freq_pitfalls: 对象数组，每项含 title, misconception, correction；\n"
+                "5. exam_sprint_strategy: 对象数组，每项含 title, phase, action_plan；\n"
+                "6. tianjin_exam_tips: 字符串数组，结合天津本地期中期末及升学考情给出综合命题与审题提示。\n"
+                "注意：所有数学/理化公式统一使用标准 LaTeX 定界符 $...$ 或 $$...$$。"
+            ),
+        ]
+    )
+    return [
+        {
+            "role": "system",
+            "content": (
+                "你是精通天津中小学全学段教研与期中期末总复习命题规律的资深学科教研员。"
+                "请只输出合法 JSON 对象，不要包含额外说明文字。"
+            ),
+        },
+        {"role": "user", "content": user_content},
+    ]
 
 
 def _build_knowledge_prompt(
@@ -791,3 +870,279 @@ class KnowledgeEngine:
                 )
 
         return contexts
+
+    async def generate_topic_review(
+        self,
+        title: str,
+        stage: str,
+        grade: str,
+        subject: str,
+        unit_ids: list[str],
+    ) -> dict[str, Any]:
+        """跨单元/跨册生成期中期末总复习专题讲义并落库 topic_review_guides（严格校验同段同科）。"""
+        clean_title = (title or "").strip()
+        if not clean_title:
+            raise ValueError("专题讲义标题不能为空")
+        clean_stage = (stage or "").strip()
+        if not clean_stage:
+            raise ValueError("学段 stage 不能为空")
+        clean_grade = (grade or "").strip()
+        clean_subject = (subject or "").strip()
+        if not clean_subject:
+            raise ValueError("学科 subject 不能为空")
+
+        if not isinstance(unit_ids, list) or not unit_ids:
+            raise ValueError("unit_ids 不能为空，至少需要选择一个教材单元")
+
+        dedup_ids: list[str] = []
+        seen: set[str] = set()
+        for raw_uid in unit_ids:
+            uid = (raw_uid or "").strip()
+            if not uid:
+                raise ValueError("unit_ids 列表中不能包含空的单元 ID")
+            if uid not in seen:
+                seen.add(uid)
+                dedup_ids.append(uid)
+
+        unit_records = [self._fetch_unit_context(uid) for uid in dedup_ids]
+        for rec in unit_records:
+            if rec["stage"] != clean_stage:
+                raise ValueError(
+                    f"禁止跨学段混选：目标学段为 '{clean_stage}'，但单元 '{rec['unit_title']}' 所属教材学段为 '{rec['stage']}'"
+                )
+            if rec["subject"] != clean_subject:
+                raise ValueError(
+                    f"禁止跨学科混选：目标学科为 '{clean_subject}'，但单元 '{rec['unit_title']}' 所属教材学科为 '{rec['subject']}'"
+                )
+
+        compressed_contexts = self.build_compressed_exam_context(
+            dedup_ids, max_chars_per_unit=3500
+        )
+        messages = _build_topic_review_prompt(
+            title=clean_title,
+            stage=clean_stage,
+            grade=clean_grade,
+            subject=clean_subject,
+            unit_records=unit_records,
+            compressed_contexts=compressed_contexts,
+        )
+        raw_payload, usage = await self._llm_router.chat_json("generation", messages)
+        if not isinstance(raw_payload, dict):
+            raise ValueError("大模型返回的专题讲义根节点必须为 JSON 对象")
+
+        sections = TopicReviewSections.model_validate(raw_payload)
+        sections_json = json.dumps(sections.model_dump(), ensure_ascii=False)
+        unit_ids_json = json.dumps(dedup_ids, ensure_ascii=False)
+        review_id = uuid.uuid4().hex
+
+        with self._db.connect() as conn:
+            conn.execute("BEGIN IMMEDIATE;")
+            conn.execute(
+                """
+                INSERT INTO topic_review_guides (
+                    id, title, stage, grade, subject, unit_ids_json,
+                    sections_json, is_user_edited, version, previous_snapshot_json
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, 0, 1, NULL)
+                """,
+                (
+                    review_id,
+                    clean_title,
+                    clean_stage,
+                    clean_grade,
+                    clean_subject,
+                    unit_ids_json,
+                    sections_json,
+                ),
+            )
+            saved_row = conn.execute(
+                "SELECT * FROM topic_review_guides WHERE id = ?",
+                (review_id,),
+            ).fetchone()
+
+        assert saved_row is not None
+        result = _row_to_topic_review_dict(saved_row)
+        result["token_usage"] = usage.model_dump()
+        return result
+
+    def list_topic_reviews(
+        self,
+        stage: str | None = None,
+        subject: str | None = None,
+    ) -> list[dict[str, Any]]:
+        """按可选学段与学科筛选查询跨单元总复习专题讲义列表（按更新时间倒序）。"""
+        conditions: list[str] = []
+        params: list[Any] = []
+        if stage is not None and stage.strip():
+            conditions.append("stage = ?")
+            params.append(stage.strip())
+        if subject is not None and subject.strip():
+            conditions.append("subject = ?")
+            params.append(subject.strip())
+
+        where_clause = f"WHERE {' AND '.join(conditions)}" if conditions else ""
+        sql = (
+            f"SELECT * FROM topic_review_guides {where_clause} "
+            "ORDER BY updated_at DESC, rowid DESC"
+        )
+        with self._db.connect() as conn:
+            rows = conn.execute(sql, params).fetchall()
+        return [_row_to_topic_review_dict(row) for row in rows]
+
+    def get_topic_review(self, review_id: str) -> dict[str, Any] | None:
+        """按专题讲义 ID 查询跨单元总复习专题讲义详情。"""
+        clean_id = (review_id or "").strip()
+        if not clean_id:
+            raise ValueError("专题讲义 ID 不能为空")
+        with self._db.connect() as conn:
+            row = conn.execute(
+                "SELECT * FROM topic_review_guides WHERE id = ?",
+                (clean_id,),
+            ).fetchone()
+        if row is None:
+            return None
+        return _row_to_topic_review_dict(row)
+
+    def update_topic_review(
+        self,
+        review_id: str,
+        sections: TopicReviewSections | dict[str, Any],
+        *,
+        title: str | None = None,
+    ) -> dict[str, Any]:
+        """在线修订总复习专题讲义：记录单步快照、置 is_user_edited=1 并递增 version。"""
+        clean_id = (review_id or "").strip()
+        if not clean_id:
+            raise ValueError("专题讲义 ID 不能为空")
+
+        clean_title: str | None = None
+        if title is not None:
+            clean_title = title.strip()
+            if not clean_title:
+                raise ValueError("专题讲义标题不能为空")
+
+        validated = (
+            sections
+            if isinstance(sections, TopicReviewSections)
+            else TopicReviewSections.model_validate(sections)
+        )
+        new_sections_json = json.dumps(validated.model_dump(), ensure_ascii=False)
+
+        with self._db.connect() as conn:
+            conn.execute("BEGIN IMMEDIATE;")
+            row = conn.execute(
+                "SELECT * FROM topic_review_guides WHERE id = ?",
+                (clean_id,),
+            ).fetchone()
+            if row is None:
+                raise ValueError(f"专题讲义不存在: {clean_id}")
+
+            snapshot = {
+                "title": str(row["title"]),
+                "sections": json.loads(str(row["sections_json"] or "{}")),
+                "is_user_edited": bool(row["is_user_edited"]),
+                "version": int(row["version"]),
+            }
+            next_version = int(row["version"]) + 1
+            next_title = clean_title if clean_title is not None else str(row["title"])
+
+            conn.execute(
+                """
+                UPDATE topic_review_guides
+                SET title = ?,
+                    sections_json = ?,
+                    is_user_edited = 1,
+                    version = ?,
+                    previous_snapshot_json = ?,
+                    updated_at = datetime('now')
+                WHERE id = ?
+                """,
+                (
+                    next_title,
+                    new_sections_json,
+                    next_version,
+                    json.dumps(snapshot, ensure_ascii=False),
+                    clean_id,
+                ),
+            )
+            updated_row = conn.execute(
+                "SELECT * FROM topic_review_guides WHERE id = ?",
+                (clean_id,),
+            ).fetchone()
+
+        assert updated_row is not None
+        return _row_to_topic_review_dict(updated_row)
+
+    def rollback_topic_review(self, review_id: str) -> dict[str, Any]:
+        """从 previous_snapshot_json 执行单步回滚，恢复上一版本专题内容与标题。"""
+        clean_id = (review_id or "").strip()
+        if not clean_id:
+            raise ValueError("专题讲义 ID 不能为空")
+
+        with self._db.connect() as conn:
+            conn.execute("BEGIN IMMEDIATE;")
+            row = conn.execute(
+                "SELECT * FROM topic_review_guides WHERE id = ?",
+                (clean_id,),
+            ).fetchone()
+            if row is None:
+                raise ValueError(f"专题讲义不存在: {clean_id}")
+
+            raw_snapshot = row["previous_snapshot_json"]
+            if not raw_snapshot or not str(raw_snapshot).strip():
+                raise ValueError("该专题讲义没有可回滚的历史快照")
+
+            try:
+                parsed_snapshot = json.loads(str(raw_snapshot))
+            except ValueError as exc:
+                raise ValueError(f"专题讲义历史快照数据损坏，无法回滚: {exc}") from exc
+
+            if not isinstance(parsed_snapshot, dict):
+                raise ValueError("专题讲义历史快照结构无效，无法回滚")
+
+            if "sections" in parsed_snapshot and isinstance(parsed_snapshot["sections"], dict):
+                restored_sections_raw = parsed_snapshot["sections"]
+                restored_edited = 1 if parsed_snapshot.get("is_user_edited") else 0
+                restored_title = str(parsed_snapshot.get("title") or row["title"]).strip() or str(
+                    row["title"]
+                )
+            else:
+                restored_sections_raw = parsed_snapshot
+                restored_edited = 0
+                restored_title = str(row["title"])
+
+            restored_sections = TopicReviewSections.model_validate(restored_sections_raw)
+            restored_json = json.dumps(restored_sections.model_dump(), ensure_ascii=False)
+            next_version = int(row["version"]) + 1
+
+            conn.execute(
+                """
+                UPDATE topic_review_guides
+                SET title = ?,
+                    sections_json = ?,
+                    is_user_edited = ?,
+                    version = ?,
+                    previous_snapshot_json = NULL,
+                    updated_at = datetime('now')
+                WHERE id = ?
+                """,
+                (restored_title, restored_json, restored_edited, next_version, clean_id),
+            )
+            rolled_back_row = conn.execute(
+                "SELECT * FROM topic_review_guides WHERE id = ?",
+                (clean_id,),
+            ).fetchone()
+
+        assert rolled_back_row is not None
+        return _row_to_topic_review_dict(rolled_back_row)
+
+    def delete_topic_review(self, review_id: str) -> bool:
+        """按专题讲义 ID 删除总复习专题讲义记录。"""
+        clean_id = (review_id or "").strip()
+        if not clean_id:
+            raise ValueError("专题讲义 ID 不能为空")
+        with self._db.connect() as conn:
+            cursor = conn.execute(
+                "DELETE FROM topic_review_guides WHERE id = ?",
+                (clean_id,),
+            )
+        return cursor.rowcount > 0

@@ -7,13 +7,23 @@ from app.parser.base import (
     VlmPageImageParser,
 )
 from app.parser.hybrid_parser import HybridUnitParser
+from app.parser.ocr_plugins import (
+    ConfiguredImageParser,
+    LocalOcrHttpParser,
+    OcrPluginError,
+    create_configured_image_parser,
+)
 from app.parser.toc_extractor import TocExtractor
 
 __all__ = [
     "BasePageImageParser",
+    "ConfiguredImageParser",
     "HybridUnitParser",
+    "LocalOcrHttpParser",
+    "OcrPluginError",
     "ParsedPageResult",
     "TocExtractor",
     "TocNode",
     "VlmPageImageParser",
+    "create_configured_image_parser",
 ]

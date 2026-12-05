@@ -38,6 +38,15 @@ parser:
   min_text_chars_per_page: 80
   # 单页图像面积占比超过该阈值时转交视觉解析
   max_image_coverage_ratio: 0.55
+  # 扫描页图像解析提供方：vlm（视觉大模型）| ocr（本地离线 OCR 插件）
+  provider: "vlm"
+  # 本地离线 OCR 插件配置（MinerU / PaddleOCR / 通用 HTTP 适配器）
+  ocr:
+    engine_type: "generic"
+    endpoint_url: ""
+    timeout_seconds: 60.0
+    # 敏感凭据仅建议通过环境变量或 Web 凭据接口写入 0600 secrets.json，配置文件留空
+    api_token: ""
 
 llm:
   # 默认槽位：当视觉/命题/验算子角色未单独覆盖对应字段时自动回退使用 default
@@ -87,3 +96,21 @@ export:
   katex_asset_dir: "./backend/app/exporter/static/katex"
   # Word 原生样式参考模板路径
   reference_docx_path: "./data/templates/reference.docx"
+
+diagram:
+  # 教材 PDF 原页框选裁剪输出 DPI
+  crop_dpi: 220
+  # 受限沙箱 Matplotlib 精准绘图配置
+  plot:
+    timeout_seconds: 15.0
+    max_memory_mb: 512
+    dpi: 180
+    font_families:
+      - "Noto Sans CJK SC"
+      - "WenQuanYi Zen Hei"
+      - "AR PL UMing CN"
+      - "DejaVu Sans"
+
+bank:
+  # 天津真题单批最大导入题目数量上限
+  max_import_batch: 200

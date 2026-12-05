@@ -1,6 +1,6 @@
-"""100% 离线可复现的本地 HTTP Mock 服务桩：MockZxxPlatformServer 与 MockOpenAIServer。
+"""100% 离线可复现的本地 HTTP Mock 服务桩：MockZxxPlatformServer、MockOpenAIServer 与 MockLocalOcrServer。
 
-两者均使用标准库 ThreadingHTTPServer 绑定 ("127.0.0.1", 0) 动态分配空闲端口，
+全部服务均使用标准库 ThreadingHTTPServer 绑定 ("127.0.0.1", 0) 动态分配空闲端口，
 支持上下文管理器安全启停与清理，严禁硬编码端口或联网访问公网 API。
 """
 
@@ -349,6 +349,61 @@ def _extract_user_and_system_text(messages: list[dict[str, Any]]) -> tuple[str, 
             user_parts.append(joined)
 
     return "\n".join(sys_parts), "\n".join(user_parts), has_image
+
+
+def _build_topic_review_payload(user_text: str) -> dict[str, Any]:
+    """依据跨单元/跨册总复习请求构造规范的 TopicReviewSections 六大板块 JSON。"""
+    title_m = re.search(r"专题讲义标题：([^\n]+)", user_text)
+    review_title = title_m.group(1).strip() if title_m else "期中总复习专题讲义"
+
+    return {
+        "mindmap_mermaid": (
+            "flowchart TD\n"
+            f'    root["{review_title}"] --> A["集合逻辑与不等式"]\n'
+            '    root --> B["平面向量与几何转化"]\n'
+            '    A --> C["数形结合与分类讨论"]\n'
+            '    B --> C'
+        ),
+        "cross_unit_themes": [
+            {
+                "title": "数形结合与代数转化专题",
+                "summary": "将集合不等式区间分析与平面向量坐标代数运算统一起来，构建高频解题通道。",
+                "unit_titles": [
+                    "第一章 集合与常用逻辑用语",
+                    "第六章 平面向量及其应用",
+                ],
+                "core_ideas": [
+                    "集合运算与区间端点的数轴可视化",
+                    "向量垂直充要条件 $x_1x_2 + y_1y_2 = 0$ 的代数转化",
+                ],
+            }
+        ],
+        "key_connections": [
+            {
+                "title": "不等式与向量模长最值联动",
+                "from_topic": "基本不等式 $\\frac{a+b}{2} \\ge \\sqrt{ab}$",
+                "to_topic": "平面向量数量积与模长求最值",
+                "connection": "利用坐标展开向量模长平方后，常可直接配凑基本不等式求解最值问题。",
+            }
+        ],
+        "high_freq_pitfalls": [
+            {
+                "title": "忽略集合空集与零向量边界",
+                "misconception": "含参子集直接按非空区间列式，或对零向量套用共线传递性。",
+                "correction": "遇到 $B \\subseteq A$ 先单独检验 $B = \\varnothing$；共线定理务必核实基准向量非零。",
+            }
+        ],
+        "exam_sprint_strategy": [
+            {
+                "title": "一轮概念清零与二轮压轴突破",
+                "phase": "考前两周冲刺",
+                "action_plan": "前 7 天梳理集合、不等式与向量公式卡片；后 7 天限时演练天津期中压轴小题。",
+            }
+        ],
+        "tianjin_exam_tips": [
+            "天津高中数学期中期末卷常在选填压轴位置融合基本不等式与平面向量数量积最值。"
+        ],
+    }
 
 
 def _build_knowledge_payload(user_text: str) -> dict[str, Any]:
@@ -1072,6 +1127,36 @@ def _build_section_questions_payload(user_text: str) -> dict[str, Any]:
             continue
 
         # 通用学科回退模板
+        if c["is_grouped"]:
+            sub_scores = _split_score(score, c["sub_count"])
+            sub_questions = [
+                {
+                    "question_type": qtype if "choice" in qtype else "single_choice",
+                    "score": sub_score,
+                    "difficulty": diff,
+                    "knowledge_tags": [kp],
+                    "stem_md": f"第 {item_no} 组第 {sub_i + 1} 小题（{kp}）：计算 $1 + 1 =$（ ）。",
+                    "options": ["A. 2", "B. 3", "C. 4", "D. 5"],
+                    "answer_md": "A",
+                    "analysis_md": "由基本加法可得结果为 2。",
+                    "scoring_rubric_md": f"答对得 {sub_score:g} 分。",
+                    "figure_status": "none",
+                    "figure_hint": "",
+                }
+                for sub_i, sub_score in enumerate(sub_scores)
+            ]
+            items.append(
+                {
+                    "item_no": item_no,
+                    "group_type": "listening" if c["is_listening"] else "material",
+                    "title": f"综合材料题组 ({item_no})",
+                    "material_md": f"材料正文（{item_no}）",
+                    "listening_script_md": f"LISTENING_SCRIPT_{item_no}" if c["is_listening"] else "",
+                    "sub_questions": sub_questions,
+                }
+            )
+            continue
+
         items.append(
             {
                 "item_no": item_no,
@@ -1467,9 +1552,17 @@ class MockOpenAIServer:
                 "total_tokens": 130,
             }
 
-        # 4. 生成与精编重出路由（知识点讲义 / 双向细目表 / 分大题命题 / 单题重出）
+        # 4. 生成与精编重出路由（跨单元专题讲义 / 知识点讲义 / 双向细目表 / 分大题命题 / 单题重出）
         with self._lock:
             self.generation_calls.append({"model": model, "user_text": user_text})
+
+        if "cross_unit_themes" in user_text or "横向串联与期末总复习" in user_text:
+            obj = _build_topic_review_payload(user_text)
+            return json.dumps(obj, ensure_ascii=False), {
+                "prompt_tokens": 240,
+                "completion_tokens": 280,
+                "total_tokens": 520,
+            }
 
         if "六大板块知识点讲义" in user_text:
             obj = _build_knowledge_payload(user_text)
@@ -1564,6 +1657,187 @@ class MockOpenAIServer:
             self._thread = None
 
     def __enter__(self) -> MockOpenAIServer:
+        return self.start()
+
+    def __exit__(self, *_args: object) -> None:
+        self.stop()
+
+
+class MockLocalOcrServer:
+    """本地离线 OCR HTTP Mock 服务桩：支持 MinerU / PaddleOCR / Generic 响应与 503 故障注入。"""
+
+    def __init__(
+        self,
+        *,
+        expected_token: str | None = None,
+        fail_mode: bool = False,
+        fail_status_code: int = 503,
+    ) -> None:
+        self._expected_token = expected_token
+        self.fail_mode = fail_mode
+        self.fail_status_code = fail_status_code
+        self._lock = threading.Lock()
+        self.request_log: list[dict[str, Any]] = []
+        self._server: ThreadingHTTPServer | None = None
+        self._thread: threading.Thread | None = None
+        self.port: int = 0
+
+    @property
+    def base_url(self) -> str:
+        """返回动态绑定的本地 OCR HTTP 基础地址。"""
+        return f"http://127.0.0.1:{self.port}"
+
+    def build_endpoint_url(self, path: str = "/file_parse") -> str:
+        """构造完整本地 OCR 服务端点地址。"""
+        clean_path = path if path.startswith("/") else f"/{path}"
+        return f"{self.base_url}{clean_path}"
+
+    def set_fail_mode(self, enabled: bool, *, status_code: int = 503) -> None:
+        """动态切换故障注入模式，用于端到端验证 OCR 失败脱敏与缓存隔离。"""
+        with self._lock:
+            self.fail_mode = enabled
+            self.fail_status_code = status_code
+
+    def start(self) -> MockLocalOcrServer:
+        """绑定 127.0.0.1:0 并启动后台本地 OCR HTTP 服务线程。"""
+        outer = self
+
+        class _Handler(BaseHTTPRequestHandler):
+            protocol_version = "HTTP/1.1"
+
+            def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
+                return
+
+            def do_POST(self) -> None:  # noqa: N802
+                path = urlsplit(self.path).path
+                raw_len = self.headers.get("Content-Length") or "0"
+                body_len = int(raw_len)
+                raw_body = self.rfile.read(body_len) if body_len > 0 else b""
+                auth_header = str(self.headers.get("Authorization") or "")
+                content_type = str(self.headers.get("Content-Type") or "")
+
+                with outer._lock:
+                    fail_mode = outer.fail_mode
+                    fail_code = outer.fail_status_code
+                    expected_tok = outer._expected_token
+
+                token_matched = (
+                    auth_header == f"Bearer {expected_tok}"
+                    if expected_tok is not None
+                    else auth_header.startswith("Bearer ")
+                )
+
+                # 故意仅记录脱敏摘要，不在内存日志留存明文 token
+                log_entry = {
+                    "method": "POST",
+                    "path": path,
+                    "has_auth": bool(auth_header),
+                    "token_matched": token_matched,
+                    "content_type": content_type.split(";", 1)[0].strip(),
+                    "body_bytes": len(raw_body),
+                    "status_code": fail_code if fail_mode else 200,
+                }
+                with outer._lock:
+                    outer.request_log.append(log_entry)
+
+                if fail_mode:
+                    # 故意在 503 响应体回显请求头中的 Authorization 原文，测试后端脱敏防泄露
+                    echo_msg = (
+                        f"Local OCR service unavailable (HTTP {fail_code}); "
+                        f"rejected credential {auth_header}"
+                    ).encode("utf-8")
+                    _write_bytes_response(
+                        self,
+                        fail_code,
+                        "text/plain; charset=utf-8",
+                        echo_msg,
+                    )
+                    return
+
+                if expected_tok is not None and not token_matched:
+                    _write_json_response(
+                        self,
+                        401,
+                        {"error": "Unauthorized OCR request"},
+                    )
+                    return
+
+                # 根据请求路径返回 MinerU / PaddleOCR / Generic 规范结构
+                if "predict" in path or "paddle" in path:
+                    _write_json_response(
+                        self,
+                        200,
+                        {
+                            "results": [
+                                [{"text": "## PaddleOCR 本地识别结果", "confidence": 0.99}],
+                                [{"text": "瞬时速度公式：$v = \\frac{\\Delta s}{\\Delta t}$", "confidence": 0.98}],
+                            ],
+                            "has_figures": True,
+                            "quality_flag": "ok",
+                        },
+                    )
+                    return
+
+                if "file_parse" in path or "mineru" in path:
+                    _write_json_response(
+                        self,
+                        200,
+                        {
+                            "backend": "pipeline",
+                            "results": {
+                                "page_ocr.png": {
+                                    "md_content": (
+                                        "## MinerU 本地离线 OCR 识别结果\n\n"
+                                        "运动学瞬时速度与加速度关系：\n\n"
+                                        "$$v = \\frac{\\Delta s}{\\Delta t}, \\quad a = \\frac{\\Delta v}{\\Delta t}$$\n\n"
+                                        "> [配图说明：本地 OCR 识别位移-时间图像]"
+                                    )
+                                }
+                            },
+                            "has_figures": True,
+                            "quality_flag": "ok",
+                        },
+                    )
+                    return
+
+                _write_json_response(
+                    self,
+                    200,
+                    {
+                        "markdown_content": (
+                            "## 本地通用 OCR 识别结果\n\n"
+                            "速度与路程公式：$v = \\frac{s}{t}$。"
+                        ),
+                        "has_figures": False,
+                        "quality_flag": "ok",
+                    },
+                )
+
+        class _ReusableHTTPServer(ThreadingHTTPServer):
+            allow_reuse_address = True
+            daemon_threads = True
+
+        self._server = _ReusableHTTPServer(("127.0.0.1", 0), _Handler)
+        self.port = int(self._server.server_address[1])
+        self._thread = threading.Thread(
+            target=self._server.serve_forever,
+            name=f"mock-ocr-{self.port}",
+            daemon=True,
+        )
+        self._thread.start()
+        return self
+
+    def stop(self) -> None:
+        """优雅关闭本地 OCR Mock 服务并释放 Socket。"""
+        if self._server is not None:
+            self._server.shutdown()
+            self._server.server_close()
+            self._server = None
+        if self._thread is not None:
+            self._thread.join(timeout=5.0)
+            self._thread = None
+
+    def __enter__(self) -> MockLocalOcrServer:
         return self.start()
 
     def __exit__(self, *_args: object) -> None:

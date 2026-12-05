@@ -15,7 +15,7 @@ from app.api.deps import (
     list_dict_response,
     serialize_model_data,
 )
-from app.exam import ExamType, SpecTableItem, SpecValidationError
+from app.exam import BankMixOptions, ExamType, SpecTableItem, SpecValidationError
 from app.tianjin import ExamBlueprint
 
 router = APIRouter(prefix="/api", tags=["exams"])
@@ -53,6 +53,49 @@ class RegenerateRequest(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     instruction: str = ""
+
+
+class GenerateExamRequest(BaseModel):
+    """智能命题任务提交请求体（可选支持二期本地题库混排抽题与风格样本注入配置）。"""
+
+    model_config = ConfigDict(extra="ignore")
+
+    bank_mix: BankMixOptions | None = None
+    bank_mix_ratio: float | None = None
+    prefer_real_exam: bool | None = None
+    avoid_history_duplicates: bool | None = None
+    inject_style_samples: bool | None = None
+    max_style_samples: int | None = None
+    exclude_bank_ids: list[str] | None = None
+
+    def resolve_bank_mix(self) -> BankMixOptions | None:
+        """提取并校验题库混排选项；未传入任何混排参数时返回 None 保持一期兼容行为。"""
+        if self.bank_mix is not None:
+            return self.bank_mix
+        top_fields = {
+            key: val
+            for key, val in {
+                "bank_mix_ratio": self.bank_mix_ratio,
+                "prefer_real_exam": self.prefer_real_exam,
+                "avoid_history_duplicates": self.avoid_history_duplicates,
+                "inject_style_samples": self.inject_style_samples,
+                "max_style_samples": self.max_style_samples,
+                "exclude_bank_ids": self.exclude_bank_ids,
+            }.items()
+            if val is not None
+        }
+        if not top_fields:
+            return None
+        return BankMixOptions.model_validate(top_fields)
+
+
+class DepositBankRequest(BaseModel):
+    """将已生成试卷中的普通单题沉淀回流至本地题库请求体。"""
+
+    model_config = ConfigDict(extra="ignore")
+
+    only_passed: bool | None = None
+    include_unpassed: bool | None = None
 
 
 @router.get("/textbooks/{textbook_id}/suggest-units")
@@ -255,18 +298,24 @@ async def save_exam_spec(
 @router.post("/exams/{exam_id}/generate")
 async def start_exam_generation(
     exam_id: str,
+    body: GenerateExamRequest | None = Body(default=None),
     container: AppContainer = Depends(get_container),
 ) -> dict[str, Any]:
-    """提交按细目表分大题智能命题异步任务。"""
+    """提交按细目表分大题智能命题异步任务（支持可选题库混排与真题风格注入参数）。"""
     exam_record = container.scope_planner.get_exam(exam_id)
     if not exam_record["spec_table"]:
         raise ValueError(
             f"试卷 {exam_record['id']} 尚未确认双向细目表，请先生成或保存细目表后再命题"
         )
+    task_payload: dict[str, Any] = {"exam_id": exam_record["id"]}
+    bank_mix = body.resolve_bank_mix() if body is not None else None
+    if bank_mix is not None:
+        task_payload["bank_mix"] = bank_mix.model_dump(mode="json")
+
     task_id = container.task_manager.submit_task(
         "exam_generate",
         exam_record["id"],
-        {"exam_id": exam_record["id"]},
+        task_payload,
         stage_name="exam_generate",
     )
     return {
@@ -381,13 +430,33 @@ async def reorder_section_items(
     }
 
 
+@router.post("/exams/{exam_id}/deposit-bank")
+async def deposit_exam_to_bank(
+    exam_id: str,
+    body: DepositBankRequest | None = Body(default=None),
+    container: AppContainer = Depends(get_container),
+) -> dict[str, Any]:
+    """一键将指定试卷中的独立普通单题沉淀至本地题库并关联 source_bank_id。"""
+    only_passed = True
+    if body is not None:
+        if body.only_passed is not None:
+            only_passed = body.only_passed
+        elif body.include_unpassed is not None:
+            only_passed = not body.include_unpassed
+    stats = container.question_bank.deposit_from_exam(exam_id, only_passed=only_passed)
+    return {"exam_id": exam_id, **stats}
+
+
 @router.get("/exams/{exam_id}/export")
 async def export_exam(
     exam_id: str,
     fmt: str = Query(default="md", alias="format"),
     variant: str = Query(default="student"),
+    layout: str = Query(default="a4"),
     container: AppContainer = Depends(get_container),
 ) -> FileResponse:
-    """导出学生空白卷（严格剥离答案解析与听力脚本）或教师完整卷（pdf / docx / md）。"""
-    artifact = container.document_exporter.export_exam(exam_id, fmt, variant)  # type: ignore[arg-type]
+    """导出学生空白卷、教师答案解析卷或配套答题卡（支持 pdf/docx/md 与 a4/a3_double 版式）。"""
+    artifact = container.document_exporter.export_exam(
+        exam_id, fmt, variant, layout=layout  # type: ignore[arg-type]
+    )
     return build_artifact_response(artifact)

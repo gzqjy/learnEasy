@@ -12,6 +12,8 @@
 
         <nav class="main-nav" aria-label="主导航">
           <RouterLink to="/" class="nav-link" exact-active-class="active">教材书架</RouterLink>
+          <RouterLink to="/knowledge" class="nav-link" active-class="active">讲义与专题复习</RouterLink>
+          <RouterLink to="/bank" class="nav-link" active-class="active">本地题库与真题</RouterLink>
           <RouterLink to="/exams" class="nav-link" active-class="active">智能组卷工作台</RouterLink>
           <RouterLink to="/settings" class="nav-link" active-class="active">系统设置与天津配置</RouterLink>
         </nav>

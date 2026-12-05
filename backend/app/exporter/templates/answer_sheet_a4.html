@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>{{ sheet.title }} - 配套答题卡</title>
+  <link rel="stylesheet" href="{{ katex_base_uri }}/katex.min.css" />
+  <style>
+    {{ print_css | safe }}
+    @page {
+      size: A4 portrait;
+      margin: 12mm 12mm 12mm 12mm;
+    }
+  </style>
+</head>
+<body>
+  <main class="answer-sheet-body">
+    <header class="answer-sheet-header">
+      <h1 class="answer-sheet-title">{{ sheet.title }} · 标准化答题卡</h1>
+      <div class="answer-sheet-subtitle">
+        学段：{{ sheet.stage_label }} |
+        年级：{{ sheet.grade or "通用" }} |
+        学科：{{ sheet.subject }} |
+        满分：{{ sheet.total_score_text }} 分 |
+        建议用时：{{ sheet.duration_minutes }} 分钟
+      </div>
+    </header>
+
+    <!-- 考生信息、注意事项与准考证号 0-9 数字填涂矩阵 -->
+    <section class="sheet-top-grid" aria-label="考生信息与准考证号填涂区">
+      <div class="sheet-info-col">
+        <div class="candidate-info-box">
+          <div class="candidate-fields-grid">
+            <div class="candidate-field-line">学校：</div>
+            <div class="candidate-field-line">班级：</div>
+            <div class="candidate-field-line">姓名：</div>
+            <div class="candidate-field-line">考场 / 座号：</div>
+          </div>
+          <div class="absent-mark-row">
+            <span>贴条形码区（监考教师核对）</span>
+            <span>[ ] 缺考标记（违纪或未参考由监考填涂）</span>
+          </div>
+        </div>
+
+        <div class="notice-box">
+          <div class="notice-title">注意事项</div>
+          <ol class="notice-list">
+            <li>答题前请将姓名、班级、考场及准考证号填写清楚。</li>
+            <li>客观选择题必须使用 2B 铅笔规范填涂（正确示例：[■]），修改时用橡皮擦干净。</li>
+            <li>非选择题请使用 0.5 毫米黑色签字笔在对应题号矩形边框内作答，超出区域无效。</li>
+            <li>保持答题卡卡面清洁，严禁折叠、破损或涂改题号标志。</li>
+          </ol>
+        </div>
+      </div>
+
+      <div class="ticket-matrix-col">
+        <div class="ticket-title">准考证号（请填写并填涂对应数字）</div>
+        <table class="ticket-table" aria-label="准考证号数字填涂格">
+          <thead>
+            <tr>
+              {% for _ in range(sheet.ticket_digits) %}
+              <th></th>
+              {% endfor %}
+            </tr>
+          </thead>
+          <tbody>
+            {% for digit in range(10) %}
+            <tr>
+              {% for _ in range(sheet.ticket_digits) %}
+              <td>[{{ digit }}]</td>
+              {% endfor %}
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 按题型自动映射的答题卡作答区（严禁泄露任何题干原文/答案/解析/评分点/听力脚本） -->
+    {% for block in sheet.blocks %}
+      {% if block.kind == "objective" %}
+      <section class="sheet-section-box omr-section" aria-label="客观选择题填涂区">
+        <div class="sheet-section-title">{{ block.title }}（每组 5 题，请用 2B 铅笔填涂）</div>
+        <div class="omr-grid">
+          {% for pack in block.groups_of_5 %}
+          <table class="omr-pack">
+            <tbody>
+              {% for q in pack %}
+              <tr>
+                <td class="omr-qno">{{ q.question_no }}</td>
+                <td class="omr-bubbles">
+                  {% for opt_label in q.option_labels %}
+                  <span class="omr-bubble">[{{ opt_label }}]</span>
+                  {% endfor %}
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+          {% endfor %}
+        </div>
+      </section>
+      {% elif block.kind == "fill_blank" %}
+      <section class="sheet-section-box fill-blank-section" aria-label="填空题作答区">
+        <div class="sheet-section-title">{{ block.title }}</div>
+        <div class="fill-blank-list">
+          {% for q in block.questions %}
+          <div class="fill-blank-row">
+            <span class="fill-blank-label">第 {{ q.question_no }} 题（{{ q.score_text }} 分）：</span>
+            <span class="fill-blank-line"></span>
+          </div>
+          {% endfor %}
+        </div>
+      </section>
+      {% else %}
+      <section class="sheet-section-box subjective-section" aria-label="主观题作答区">
+        <div class="sheet-section-title">{{ block.title }}</div>
+        {% for q in block.questions %}
+        <div class="subjective-answer-box">
+          <div class="subjective-box-header">
+            <span>第 {{ q.question_no }} 题（{{ q.score_text }} 分）{% if q.is_essay %} · 书面表达作答区{% else %} · 解答过程作答区{% endif %}</span>
+            <span class="subjective-score-tag">得分：[ &nbsp;&nbsp;&nbsp; ]</span>
+          </div>
+          <div class="subjective-box-body" style="min-height: {{ q.box_min_height_px }}px;">
+            {% if q.is_essay %}
+              {% for _ in range(q.guide_lines) %}
+              <div class="subjective-guide-line"></div>
+              {% endfor %}
+            {% endif %}
+          </div>
+        </div>
+        {% endfor %}
+      </section>
+      {% endif %}
+    {% endfor %}
+  </main>
+
+  <script src="{{ katex_base_uri }}/katex.min.js"></script>
+  <script src="{{ katex_base_uri }}/contrib/auto-render.min.js"></script>
+  <script>
+    (function () {
+      if (typeof renderMathInElement === "function") {
+        renderMathInElement(document.body, {
+          delimiters: [
+            { left: "$$", right: "$$", display: true },
+            { left: "$", right: "$", display: false },
+            { left: "\\(", right: "\\)", display: false },
+            { left: "\\[", right: "\\]", display: true }
+          ],
+          ignoredTags: ["script", "noscript", "style", "textarea", "pre", "code", "option"],
+          ignoredClasses: ["literal-dollar"],
+          throwOnError: false
+        });
+      }
+      window.__LEARNEASY_KATEX_READY = true;
+    })();
+  </script>
+</body>
+</html>

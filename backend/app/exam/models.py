@@ -182,6 +182,72 @@ class SpecTableItem(BaseModel):
         return text or "理解应用"
 
 
+class BankMixOptions(BaseModel):
+    """题库混排抽题、历史防重与天津真题风格样本注入配置模型。"""
+
+    model_config = ConfigDict(extra="ignore")
+
+    bank_mix_ratio: float = 0.0
+    prefer_real_exam: bool = True
+    avoid_history_duplicates: bool = True
+    inject_style_samples: bool = True
+    max_style_samples: int = 3
+    exclude_bank_ids: list[str] = Field(default_factory=list)
+
+    @field_validator("bank_mix_ratio", mode="before")
+    @classmethod
+    def _validate_bank_mix_ratio(cls, value: Any) -> float:
+        if isinstance(value, bool):
+            raise ValueError("题库混排比例 bank_mix_ratio 不能为布尔值")
+        try:
+            numeric = float(value)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"题库混排比例 bank_mix_ratio 必须为数字: {value!r}") from exc
+        if not math.isfinite(numeric) or numeric < 0.0 or numeric > 1.0:
+            raise ValueError(
+                f"题库混排比例 bank_mix_ratio 必须在 0.0 至 1.0 之间，当前为 {numeric}"
+            )
+        return numeric
+
+    @field_validator("prefer_real_exam", "avoid_history_duplicates", "inject_style_samples", mode="before")
+    @classmethod
+    def _validate_bool_flags(cls, value: Any) -> bool:
+        return _coerce_bool_value(value)
+
+    @field_validator("max_style_samples", mode="before")
+    @classmethod
+    def _validate_max_style_samples(cls, value: Any) -> int:
+        if isinstance(value, bool) or (isinstance(value, float) and not value.is_integer()):
+            raise ValueError("风格样本数 max_style_samples 必须为整数")
+        try:
+            count = int(value)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"风格样本数 max_style_samples 必须为整数: {value!r}") from exc
+        if count < 0 or count > 10:
+            raise ValueError(
+                f"风格样本数 max_style_samples 必须在 0 至 10 之间，当前为 {count}"
+            )
+        return count
+
+    @field_validator("exclude_bank_ids", mode="before")
+    @classmethod
+    def _normalize_exclude_bank_ids(cls, value: Any) -> list[str]:
+        if value is None:
+            return []
+        if not isinstance(value, (list, tuple, set)):
+            raise ValueError("exclude_bank_ids 必须为题库 ID 字符串列表")
+        cleaned: list[str] = []
+        seen: set[str] = set()
+        for item in value:
+            if item is None or isinstance(item, bool):
+                continue
+            text = str(item).strip()
+            if text and text not in seen:
+                seen.add(text)
+                cleaned.append(text)
+        return cleaned
+
+
 def deduplicate_unit_ids(unit_ids: list[str]) -> list[str]:
     """校验单元 ID 列表非空、无空白元素并按原顺序去重。"""
     if not isinstance(unit_ids, list) or not unit_ids:

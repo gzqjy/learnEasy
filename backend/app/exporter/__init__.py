@@ -8,21 +8,32 @@ from typing import Any
 
 from app.config.loader import ConfigLoader
 from app.db.connection import DatabaseManager
-from app.exporter.docx_exporter import export_exam_docx, export_knowledge_docx
+from app.exporter.docx_exporter import (
+    export_exam_docx,
+    export_knowledge_docx,
+    export_topic_review_docx,
+)
 from app.exporter.latex_utils import normalize_and_validate_latex
 from app.exporter.markdown_exporter import (
-    VALID_EXAM_VARIANTS,
     VALID_EXPORT_FORMATS,
+    ExamLayout,
     ExamVariant,
     ExportArtifact,
     ExporterError,
     ExportFormat,
     export_exam_markdown,
     export_knowledge_markdown,
+    export_topic_review_markdown,
     require_katex_asset_dir,
     resolve_config_relative_path,
+    validate_exam_export_options,
 )
-from app.exporter.pdf_exporter import export_exam_pdf, export_knowledge_pdf
+from app.exporter.pdf_exporter import (
+    PdfExporter,
+    export_exam_pdf,
+    export_knowledge_pdf,
+    export_topic_review_pdf,
+)
 from app.exporter.reference_generator import ensure_reference_docx
 
 
@@ -112,18 +123,13 @@ class DocumentExporter:
         exam_id: str,
         fmt: ExportFormat,
         variant: ExamVariant,
+        *,
+        layout: ExamLayout = "a4",
     ) -> ExportArtifact:
-        """按指定格式（pdf/docx/md）与试卷版本（student/teacher）导出试卷文档。"""
-        clean_fmt = (fmt or "").strip().lower()
-        if clean_fmt not in VALID_EXPORT_FORMATS:
-            raise ExporterError(
-                f"不支持的导出格式 '{fmt}'，仅支持 pdf、docx 或 md"
-            )
-        clean_variant = (variant or "").strip().lower()
-        if clean_variant not in VALID_EXAM_VARIANTS:
-            raise ExporterError(
-                f"不支持的试卷导出版本 '{variant}'，仅支持 student 或 teacher"
-            )
+        """按指定格式（pdf/docx/md）、版本（student/teacher/answer_sheet）与版式（a4/a3_double）导出试卷文档。"""
+        clean_fmt, clean_variant, clean_layout = validate_exam_export_options(
+            fmt, variant, layout
+        )
 
         if clean_fmt == "md":
             return export_exam_markdown(
@@ -131,7 +137,13 @@ class DocumentExporter:
             )
         if clean_fmt == "docx":
             return export_exam_docx(self._config_loader, self._db, exam_id, clean_variant)
-        return export_exam_pdf(self._config_loader, self._db, exam_id, clean_variant)
+        return export_exam_pdf(
+            self._config_loader,
+            self._db,
+            exam_id,
+            clean_variant,
+            layout=clean_layout,  # type: ignore[arg-type]
+        )
 
     def export_knowledge(
         self,
@@ -151,13 +163,33 @@ class DocumentExporter:
             return export_knowledge_docx(self._config_loader, self._db, guide_id)
         return export_knowledge_pdf(self._config_loader, self._db, guide_id)
 
+    def export_topic_review(
+        self,
+        review_id: str,
+        fmt: ExportFormat,
+    ) -> ExportArtifact:
+        """按指定格式（pdf/docx/md）导出跨单元/跨册总复习专题讲义。"""
+        clean_fmt = (fmt or "").strip().lower()
+        if clean_fmt not in VALID_EXPORT_FORMATS:
+            raise ExporterError(
+                f"不支持的导出格式 '{fmt}'，仅支持 pdf、docx 或 md"
+            )
+
+        if clean_fmt == "md":
+            return export_topic_review_markdown(self._config_loader, self._db, review_id)
+        if clean_fmt == "docx":
+            return export_topic_review_docx(self._config_loader, self._db, review_id)
+        return export_topic_review_pdf(self._config_loader, self._db, review_id)
+
 
 __all__ = [
     "DocumentExporter",
+    "ExamLayout",
     "ExamVariant",
     "ExportArtifact",
     "ExportFormat",
     "ExporterError",
+    "PdfExporter",
     "ensure_reference_docx",
     "normalize_and_validate_latex",
 ]

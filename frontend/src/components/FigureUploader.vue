@@ -16,7 +16,7 @@
         </div>
         <div class="asset-meta">
           <div class="asset-caption">
-            <span class="badge-tag">{{ asset.source_type === 'svg' ? '矢量 SVG' : '上传图片' }}</span>
+            <span class="badge-tag">{{ formatAssetSource(asset) }}</span>
             <span>{{ asset.caption || '未填写图注' }}（{{ asset.width_percent }}%）</span>
           </div>
           <button
@@ -47,6 +47,22 @@
         @click="mode = 'svg'"
       >
         录入/预览安全 SVG
+      </button>
+      <button
+        type="button"
+        class="tab-btn tab-btn-accent"
+        data-testid="open-pdf-crop-btn"
+        @click="cropModalOpen = true"
+      >
+        从教材裁图
+      </button>
+      <button
+        type="button"
+        class="tab-btn tab-btn-accent"
+        data-testid="open-plot-modal-btn"
+        @click="plotModalOpen = true"
+      >
+        精准绘图
       </button>
     </div>
 
@@ -104,12 +120,37 @@
     </div>
 
     <p v-if="errorMsg" class="error-text">{{ errorMsg }}</p>
+
+    <PdfCropModal
+      :open="cropModalOpen"
+      :owner-type="ownerType"
+      :owner-id="ownerId"
+      :textbooks="textbooks"
+      :default-textbook-id="defaultTextbookId"
+      @close="cropModalOpen = false"
+      @uploaded="handleModalUploaded"
+    />
+
+    <PlotGeneratorModal
+      :open="plotModalOpen"
+      :owner-type="ownerType"
+      :owner-id="ownerId"
+      @close="plotModalOpen = false"
+      @uploaded="handleModalUploaded"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref } from 'vue';
-import { apiClient, type FigureAsset, type FigureOwnerType } from '@/api/client';
+import {
+  apiClient,
+  type FigureAsset,
+  type FigureOwnerType,
+  type Textbook,
+} from '@/api/client';
+import PdfCropModal from '@/components/PdfCropModal.vue';
+import PlotGeneratorModal from '@/components/PlotGeneratorModal.vue';
 
 const props = defineProps<{
   ownerType: FigureOwnerType;
@@ -117,6 +158,8 @@ const props = defineProps<{
   assets: FigureAsset[];
   figureHint?: string;
   figureStatus?: string;
+  defaultTextbookId?: string;
+  textbooks?: Textbook[];
 }>();
 
 const emit = defineEmits<{
@@ -124,6 +167,8 @@ const emit = defineEmits<{
 }>();
 
 const mode = ref<'upload' | 'svg'>('upload');
+const cropModalOpen = ref(false);
+const plotModalOpen = ref(false);
 const selectedFile = ref<File | null>(null);
 const fileInputRef = ref<HTMLInputElement | null>(null);
 const caption = ref('');
@@ -131,6 +176,19 @@ const widthPercent = ref(60);
 const svgContent = ref('');
 const busy = ref(false);
 const errorMsg = ref('');
+
+function formatAssetSource(asset: FigureAsset): string {
+  if (asset.source_type === 'svg') return '矢量 SVG';
+  if (asset.source_type === 'pdf_crop') return '教材裁图';
+  if (asset.source_type === 'script') {
+    return asset.svg_content ? '精准绘图 (SVG)' : '精准绘图 (PNG)';
+  }
+  return '上传图片';
+}
+
+function handleModalUploaded() {
+  emit('changed');
+}
 
 function onFileChange(event: Event) {
   const target = event.target as HTMLInputElement;
@@ -265,6 +323,7 @@ async function handleDelete(assetId: string) {
 }
 .upload-tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
   margin-bottom: 8px;
 }
@@ -281,6 +340,15 @@ async function handleDelete(assetId: string) {
   border-color: #2563eb;
   color: #1d4ed8;
   font-weight: 600;
+}
+.tab-btn-accent {
+  border-color: #93c5fd;
+  background: #f0f9ff;
+  color: #0369a1;
+  font-weight: 500;
+}
+.tab-btn-accent:hover {
+  background: #e0f2fe;
 }
 .form-row {
   display: flex;

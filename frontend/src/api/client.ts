@@ -29,6 +29,29 @@ export interface LLMRoleConfig {
   max_concurrency: number | null;
 }
 
+export interface OcrPluginConfig {
+  engine_type: 'mineru' | 'paddleocr' | 'generic';
+  endpoint_url: string;
+  timeout_seconds: number | null;
+  api_token: string;
+}
+
+export interface PlotSandboxConfig {
+  timeout_seconds: number | null;
+  max_memory_mb: number | null;
+  dpi: number | null;
+  font_families: string[];
+}
+
+export interface DiagramConfig {
+  crop_dpi: number | null;
+  plot: PlotSandboxConfig;
+}
+
+export interface BankConfig {
+  max_import_batch: number;
+}
+
 export interface AppSettingsData {
   server: {
     host: string;
@@ -64,6 +87,8 @@ export interface AppSettingsData {
     render_dpi: number | null;
     min_text_chars_per_page: number | null;
     max_image_coverage_ratio: number | null;
+    provider?: 'vlm' | 'ocr';
+    ocr?: OcrPluginConfig;
   };
   llm: {
     default: LLMRoleConfig;
@@ -78,6 +103,8 @@ export interface AppSettingsData {
     katex_asset_dir: string;
     reference_docx_path: string;
   };
+  diagram?: DiagramConfig;
+  bank?: BankConfig;
   locked_fields: string[];
   locked_by_env?: Record<string, boolean>;
 }
@@ -307,13 +334,200 @@ export interface FigureAsset {
   id: string;
   owner_type: FigureOwnerType;
   owner_id: string;
-  source_type: 'upload' | 'svg' | string;
+  source_type: 'upload' | 'svg' | 'pdf_crop' | 'script' | string;
   file_path: string;
   svg_content: string;
   caption: string;
   width_percent: number;
   crop_meta: Record<string, unknown>;
   created_at: string;
+}
+
+export type BankSourceOrigin = 'tj_real_exam' | 'ai_verified' | 'manual';
+
+export interface BankQuestion {
+  id: string;
+  stage: string;
+  grade: string;
+  subject: string;
+  publisher_version: string;
+  unit_tag: string;
+  source_origin: BankSourceOrigin | string;
+  exam_year: string;
+  district: string;
+  question_type: string;
+  difficulty: Difficulty | string;
+  stem_md: string;
+  options: string[];
+  answer_md: string;
+  analysis_md: string;
+  scoring_rubric_md: string;
+  knowledge_tags: string[];
+  content_hash: string;
+  used_count: number;
+  created_at: string;
+}
+
+export interface BankQuestionCreate {
+  stage: string;
+  grade?: string;
+  subject: string;
+  publisher_version?: string;
+  unit_tag?: string;
+  source_origin?: BankSourceOrigin | string;
+  exam_year?: string;
+  district?: string;
+  question_type: string;
+  difficulty?: Difficulty | string;
+  stem_md: string;
+  options?: string[];
+  answer_md?: string;
+  analysis_md?: string;
+  scoring_rubric_md?: string;
+  knowledge_tags?: string[];
+}
+
+export interface BankQuestionCreateResponse extends BankQuestion {
+  duplicate?: boolean;
+  deduplicated?: boolean;
+}
+
+export interface BankImportResult {
+  total_parsed: number;
+  imported_count: number;
+  duplicate_count: number;
+  skipped_duplicate_count: number;
+  failed_count: number;
+  errors: string[];
+  imported_ids: string[];
+}
+
+export interface BankDepositResult {
+  exam_id: string;
+  deposited: number;
+  duplicates: number;
+  skipped: number;
+}
+
+export interface BankMixOptions {
+  bank_mix_ratio: number;
+  prefer_real_exam: boolean;
+  avoid_history_duplicates: boolean;
+  inject_style_samples: boolean;
+  max_style_samples: number;
+  exclude_bank_ids?: string[];
+}
+
+export interface PdfCropRequest {
+  textbook_id: string;
+  page_no: number;
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+  owner_type: FigureOwnerType;
+  owner_id: string;
+  caption?: string;
+  width_percent?: number;
+  dpi?: number | null;
+}
+
+export interface PlotFunctionCurve {
+  expr: string;
+  label?: string;
+  color?: string;
+}
+
+export interface PlotFunctionPoint {
+  x: number;
+  y: number;
+  label?: string;
+  color?: string;
+}
+
+export interface FunctionPlotSpec {
+  kind: 'function';
+  title?: string;
+  x_min: number;
+  x_max: number;
+  y_min?: number | null;
+  y_max?: number | null;
+  curves: PlotFunctionCurve[];
+  points?: PlotFunctionPoint[];
+  grid?: boolean;
+}
+
+export interface StatChartSpec {
+  kind: 'stat';
+  chart_type: 'bar' | 'line' | 'pie' | 'hist';
+  title?: string;
+  labels: string[];
+  values: number[];
+  x_label?: string;
+  y_label?: string;
+}
+
+export interface GeometryCircleSpec {
+  center?: string | [number, number];
+  cx?: number;
+  cy?: number;
+  radius?: number;
+  r?: number;
+}
+
+export interface GeometryPlotSpec {
+  kind: 'geometry';
+  title?: string;
+  points: Record<string, [number, number]>;
+  segments: Array<[string, string]>;
+  polygons: string[][];
+  circles: GeometryCircleSpec[];
+  show_axes?: boolean;
+}
+
+export type PlotSpec = FunctionPlotSpec | StatChartSpec | GeometryPlotSpec;
+
+export interface PlotSpecRequest {
+  owner_type: FigureOwnerType;
+  owner_id: string;
+  output_format?: 'svg' | 'png';
+  caption?: string;
+  width_percent?: number;
+  spec: PlotSpec;
+}
+
+export interface PlotScriptRequest {
+  owner_type: FigureOwnerType;
+  owner_id: string;
+  output_format?: 'svg' | 'png';
+  caption?: string;
+  width_percent?: number;
+  script: string;
+}
+
+export interface TopicReviewSections {
+  mindmap_mermaid: string;
+  cross_unit_themes: Array<Record<string, unknown>>;
+  key_connections: Array<Record<string, unknown>>;
+  high_freq_pitfalls: Array<Record<string, unknown>>;
+  exam_sprint_strategy: Array<Record<string, unknown>>;
+  tianjin_exam_tips: string[];
+}
+
+export interface TopicReview {
+  id: string;
+  title: string;
+  stage: string;
+  grade: string;
+  subject: string;
+  unit_ids: string[];
+  sections: TopicReviewSections;
+  is_user_edited: boolean;
+  version: number;
+  has_previous_snapshot: boolean;
+  created_at: string;
+  updated_at: string;
+  token_usage?: Record<string, number>;
 }
 
 export interface ScopePreflightReport {
@@ -844,6 +1058,125 @@ export const apiClient = {
 
   getFigureFileUrl: (assetId: string) => `/api/figures/${encodeURIComponent(assetId)}/file`,
 
+  cropPdfFigure: (payload: PdfCropRequest) =>
+    requestJson<FigureAsset>('/figures/pdf-crop', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  plotFigureFromSpec: (payload: PlotSpecRequest) =>
+    requestJson<FigureAsset>('/figures/plot-spec', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  plotFigureFromScript: (payload: PlotScriptRequest) =>
+    requestJson<FigureAsset>('/figures/plot-script', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  // ==================== 跨单元 / 跨册总复习专题 ====================
+  listTopicReviews: (params?: { stage?: string; subject?: string }) =>
+    requestJson<ListResponse<TopicReview>>(`/topic-reviews${buildQuery(params)}`),
+
+  generateTopicReview: (payload: {
+    title: string;
+    stage: string;
+    grade?: string;
+    subject: string;
+    unit_ids: string[];
+  }) =>
+    requestJson<TopicReview>('/topic-reviews', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  getTopicReview: (reviewId: string) =>
+    requestJson<TopicReview>(`/topic-reviews/${encodeURIComponent(reviewId)}`),
+
+  updateTopicReview: (
+    reviewId: string,
+    payload: { title?: string; sections: TopicReviewSections },
+  ) =>
+    requestJson<TopicReview>(`/topic-reviews/${encodeURIComponent(reviewId)}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+
+  rollbackTopicReview: (reviewId: string) =>
+    requestJson<TopicReview>(`/topic-reviews/${encodeURIComponent(reviewId)}/rollback`, {
+      method: 'POST',
+    }),
+
+  deleteTopicReview: (reviewId: string) =>
+    requestJson<{ deleted: boolean; id: string }>(
+      `/topic-reviews/${encodeURIComponent(reviewId)}`,
+      { method: 'DELETE' },
+    ),
+
+  getTopicReviewExportUrl: (reviewId: string, format: 'pdf' | 'docx' | 'md') =>
+    `/api/topic-reviews/${encodeURIComponent(reviewId)}/export${buildQuery({ format })}`,
+
+  // ==================== 本地题库与天津历年真题 ====================
+  listBankQuestions: (params?: {
+    stage?: string;
+    grade?: string;
+    subject?: string;
+    publisher_version?: string;
+    unit_tag?: string;
+    source_origin?: string;
+    source_tag?: string;
+    exam_year?: string;
+    district?: string;
+    question_type?: string;
+    difficulty?: string;
+    keyword?: string;
+    limit?: number;
+    offset?: number;
+  }) => requestJson<ListResponse<BankQuestion>>(`/bank/questions${buildQuery(params)}`),
+
+  createBankQuestion: (payload: BankQuestionCreate) =>
+    requestJson<BankQuestionCreateResponse>('/bank/questions', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  getBankQuestionDetail: (questionId: string) =>
+    requestJson<BankQuestion>(`/bank/questions/${encodeURIComponent(questionId)}`),
+
+  updateBankQuestion: (questionId: string, patch: Partial<BankQuestionCreate>) =>
+    requestJson<BankQuestion>(`/bank/questions/${encodeURIComponent(questionId)}`, {
+      method: 'PUT',
+      body: JSON.stringify(patch),
+    }),
+
+  deleteBankQuestion: (questionId: string) =>
+    requestJson<{ deleted: boolean; id: string }>(
+      `/bank/questions/${encodeURIComponent(questionId)}`,
+      { method: 'DELETE' },
+    ),
+
+  importBankRealExam: (formData: FormData) =>
+    requestJson<BankImportResult>('/bank/import', {
+      method: 'POST',
+      body: formData,
+    }),
+
+  depositExamToBank: (
+    examId: string,
+    options?: { only_passed?: boolean; include_unpassed?: boolean },
+  ) =>
+    requestJson<BankDepositResult>(
+      `/exams/${encodeURIComponent(examId)}/deposit-bank`,
+      options
+        ? {
+            method: 'POST',
+            body: JSON.stringify(options),
+          }
+        : { method: 'POST' },
+    ),
+
   // ==================== 智能组卷、审校与导出 ====================
   suggestDefaultUnits: (textbookId: string, examType: ExamType) =>
     requestJson<{
@@ -906,10 +1239,15 @@ export const apiClient = {
       },
     ),
 
-  startExamGeneration: (examId: string) =>
+  startExamGeneration: (examId: string, options?: { bank_mix?: BankMixOptions }) =>
     requestJson<AsyncTaskSubmitted>(
       `/exams/${encodeURIComponent(examId)}/generate`,
-      { method: 'POST' },
+      options?.bank_mix
+        ? {
+            method: 'POST',
+            body: JSON.stringify({ bank_mix: options.bank_mix }),
+          }
+        : { method: 'POST' },
     ),
 
   startExamAudit: (examId: string) =>
@@ -964,9 +1302,14 @@ export const apiClient = {
   getExamExportUrl: (
     examId: string,
     format: 'pdf' | 'docx' | 'md',
-    variant: 'student' | 'teacher',
+    variant: 'student' | 'teacher' | 'answer_sheet',
+    layout?: 'a4' | 'a3_double',
   ) =>
-    `/api/exams/${encodeURIComponent(examId)}/export${buildQuery({ format, variant })}`,
+    `/api/exams/${encodeURIComponent(examId)}/export${buildQuery({
+      format,
+      variant,
+      layout,
+    })}`,
 
   // ==================== 异步任务与 SSE 实时推送 ====================
   listTasks: (params?: { limit?: number; parent_task_id?: string }) =>

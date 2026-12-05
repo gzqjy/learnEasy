@@ -27,6 +27,7 @@ _SECRET_CANONICAL_PATHS: frozenset[str] = frozenset(
         "zxx_platform.x_nd_auth",
         "zxx_platform.access_token",
         "zxx_platform.mac_key",
+        "parser.ocr.api_token",
     }
 )
 

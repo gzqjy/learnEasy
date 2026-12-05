@@ -17,6 +17,7 @@ import yaml
 from app.config.loader import ConfigLoader
 from app.config.secrets_store import SecretMaskingFilter, SecretsStore
 from app.db.connection import DatabaseManager
+from app.db.migrations import MIGRATIONS
 
 
 EXPECTED_TABLE_COLUMNS: dict[str, set[str]] = {
@@ -81,9 +82,14 @@ EXPECTED_TABLE_COLUMNS: dict[str, set[str]] = {
         "id", "base_blueprint_key", "name", "stage", "subject", "exam_type",
         "blueprint_json", "is_active", "updated_at",
     },
+    "topic_review_guides": {
+        "id", "title", "stage", "grade", "subject", "unit_ids_json",
+        "sections_json", "is_user_edited", "version", "previous_snapshot_json",
+        "created_at", "updated_at",
+    },
 }
 
-EXPECTED_15_TABLES = set(EXPECTED_TABLE_COLUMNS.keys())
+EXPECTED_TABLES = set(EXPECTED_TABLE_COLUMNS.keys())
 
 
 def test_four_tier_config_priority_and_env_lock(
@@ -300,7 +306,7 @@ def test_secrets_store_enforces_0600_and_masks_values(
 
 
 def test_migrations_create_all_15_tables_with_wal_and_fk(tmp_path: Path) -> None:
-    """验证 SQLite 15 张表迁移幂等性、WAL 模式、外键约束及关键唯一索引。"""
+    """验证 SQLite 16 张表（含 V002 专题表）迁移幂等性、WAL 模式、外键约束及关键唯一索引。"""
     db = DatabaseManager(tmp_path / "schema_test.db")
 
     first_applied = db.run_migrations()
@@ -322,9 +328,9 @@ def test_migrations_create_all_15_tables_with_wal_and_fk(tmp_path: Path) -> None
             "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'"
         ).fetchall()
         actual_tables = {row[0] for row in table_rows}
-        # 精确包含全部 15 张核心业务表（允许存在内部迁移追踪表 _schema_migrations）
+        # 精确包含全部 16 张核心业务表（一期 15 张 + V002 新增 topic_review_guides；排除 _schema_migrations）
         business_tables = actual_tables - {"_schema_migrations"}
-        assert business_tables == EXPECTED_15_TABLES
+        assert business_tables == EXPECTED_TABLES
 
         # 逐表核对全部关键字段是否存在
         for table_name, expected_cols in EXPECTED_TABLE_COLUMNS.items():
@@ -432,6 +438,7 @@ def test_update_web_settings_atomicity_and_concurrent_migrations(tmp_path: Path)
     for thread in threads:
         thread.join()
 
+    expected_total_migrations = len(MIGRATIONS)
     assert errors == []
-    assert sum(results) == 1
-    assert sorted(results) == [0, 0, 0, 0, 0, 1]
+    assert sum(results) == expected_total_migrations
+    assert sorted(results) == [0, 0, 0, 0, 0, expected_total_migrations]

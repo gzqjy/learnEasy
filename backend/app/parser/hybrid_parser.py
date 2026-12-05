@@ -337,13 +337,19 @@ class HybridUnitParser:
             return record, None
 
         image_bytes, _, _ = render_pdf_page_png(pdf_path, page_no, render_dpi)
-        parsed_result = await self._image_parser.parse_page_image(
+        # 单页解析前先锁定当前活跃子解析器，避免协程挂起期间热切换导致内容与 parser_type 不一致
+        active_parser = (
+            self._image_parser.resolve_active_parser()
+            if hasattr(self._image_parser, "resolve_active_parser")
+            else self._image_parser
+        )
+        parsed_result = await active_parser.parse_page_image(
             image_bytes, page_no, context
         )
         record = self._upsert_parsed_page(
             textbook_id=textbook_id,
             page_no=page_no,
-            parser_type=self._image_parser.parser_type,
+            parser_type=active_parser.parser_type,
             markdown_content=parsed_result.markdown_content,
             has_figures=parsed_result.has_figures,
             quality_flag=parsed_result.quality_flag,

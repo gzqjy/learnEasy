@@ -15,6 +15,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app.api import (
     AppContainer,
+    bank_router,
     exams_router,
     knowledge_router,
     register_exception_handlers,
@@ -110,6 +111,7 @@ def create_app(
     app.include_router(textbooks_router)
     app.include_router(knowledge_router)
     app.include_router(exams_router)
+    app.include_router(bank_router)
     app.include_router(tasks_router)
 
     resolved_dist: Path | None = None

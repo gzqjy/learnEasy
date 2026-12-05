@@ -4,6 +4,7 @@ from app.knowledge.engine import KnowledgeEngine
 from app.knowledge.models import (
     KnowledgePointItem,
     KnowledgeSections,
+    TopicReviewSections,
     UnitNotParsedError,
     WorkedExampleItem,
     guard_mermaid_syntax,
@@ -13,6 +14,7 @@ __all__ = [
     "KnowledgeEngine",
     "KnowledgePointItem",
     "KnowledgeSections",
+    "TopicReviewSections",
     "UnitNotParsedError",
     "WorkedExampleItem",
     "guard_mermaid_syntax",
