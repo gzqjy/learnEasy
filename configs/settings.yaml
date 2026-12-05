@@ -26,6 +26,11 @@ zxx_platform:
   # 留空时默认先经现行 ndrv2 公开详情接口精准解析 ti_items 中的真实 PDF 地址（兼容带时间戳文件名）
   pdf_url_template: ""
   preview_url_template: "https://basic.smartedu.cn/tchMaterial/detail?contentType=assets_document&contentId={content_id}&catalogType=tchMaterial&subCatalog=tchMaterial"
+  # 本机可见 Chrome 一键官方登录引导页与持久化会话目录（零硬编码，用户本人操作登录并完成任何风控校验）
+  login_url: "https://basic.smartedu.cn/tchMaterial"
+  browser_profile_dir: "./data/zxx_browser_profile"
+  browser_login_timeout_seconds: 180.0
+  browser_login_poll_interval_seconds: 1.5
   timeout_seconds: 30.0
   user_agent: "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
 

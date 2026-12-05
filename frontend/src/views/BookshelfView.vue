@@ -14,10 +14,36 @@
     </div>
 
     <div v-if="noticeMsg" class="le-alert le-alert-success">{{ noticeMsg }}</div>
+    <div v-if="browserLoginState && browserLoginState.status === 'waiting_for_login'" class="le-alert le-alert-info browser-login-banner">
+      <span>
+        {{ browserLoginState.message }}（剩余 {{ browserLoginState.remaining_seconds }} 秒）
+      </span>
+      <button
+        type="button"
+        class="le-btn le-btn-danger le-btn-sm"
+        :disabled="browserLoginBusy"
+        @click="handleCancelBookshelfLogin"
+      >
+        取消登录
+      </button>
+    </div>
     <div v-if="errorMsg" class="le-alert le-alert-danger">
       <div>{{ errorMsg }}</div>
-      <div v-if="isSafeHttpUrl(errorPreviewUrl) || errorFallbackHint" class="fallback-links">
+      <div
+        v-if="isAuthErrorCode || isSafeHttpUrl(errorPreviewUrl) || errorFallbackHint"
+        class="fallback-links"
+      >
         <span v-if="errorFallbackHint">{{ errorFallbackHint }}</span>
+        <button
+          v-if="isAuthErrorCode"
+          type="button"
+          class="le-btn le-btn-primary le-btn-sm"
+          data-testid="bookshelf-auth-quick-login"
+          :disabled="browserLoginBusy || browserLoginWaiting"
+          @click="handleStartBookshelfLogin"
+        >
+          {{ browserLoginWaiting ? '等待官方登录完成...' : '一键打开官方登录页刷新凭据' }}
+        </button>
         <a
           v-if="errorPreviewUrl && isSafeHttpUrl(errorPreviewUrl)"
           :href="errorPreviewUrl.trim()"
@@ -134,6 +160,16 @@
             @click="handleSyncPlatform"
           >
             {{ textbooksStore.syncingCatalog ? '正在同步目录...' : '同步国家平台教材目录' }}
+          </button>
+
+          <button
+            type="button"
+            class="le-btn"
+            data-testid="bookshelf-toolbar-login"
+            :disabled="browserLoginBusy || browserLoginWaiting"
+            @click="handleStartBookshelfLogin"
+          >
+            {{ browserLoginWaiting ? '等待官方登录...' : '一键登录智慧平台' }}
           </button>
 
           <select v-model="platFilter.stage" class="le-select filter-ctrl">
@@ -357,6 +393,7 @@ import { RouterLink } from 'vue-router';
 import { ApiError, type PlatformCatalogItem, type Textbook } from '@/api/client';
 import { useSettingsStore } from '@/stores/settings';
 import { useTextbooksStore } from '@/stores/textbooks';
+import { useZxxBrowserLogin } from '@/composables/useZxxBrowserLogin';
 
 const textbooksStore = useTextbooksStore();
 const settingsStore = useSettingsStore();
@@ -368,9 +405,54 @@ const filterSubject = ref('');
 
 const noticeMsg = ref('');
 const errorMsg = ref('');
+const errorCode = ref('');
 const errorPreviewUrl = ref<string | null>(null);
 const errorFallbackHint = ref<string | null>(null);
 const downloadingId = ref<string | null>(null);
+
+const isAuthErrorCode = computed(
+  () => errorCode.value === 'AUTH_MISSING' || errorCode.value === 'AUTH_EXPIRED',
+);
+
+const {
+  loginState: browserLoginState,
+  busy: browserLoginBusy,
+  isWaiting: browserLoginWaiting,
+  startLogin: startBrowserLoginFlow,
+  cancelLogin: cancelBrowserLoginFlow,
+  syncStatus: syncBrowserLoginStatus,
+} = useZxxBrowserLogin({
+  onSucceeded: async (st) => {
+    errorMsg.value = '';
+    errorCode.value = '';
+    errorPreviewUrl.value = null;
+    errorFallbackHint.value = null;
+    await settingsStore.fetchSettings().catch(() => undefined);
+    noticeMsg.value = st.message || '已成功获取官方登录凭据，现在可直接点击「下载入库」拉取教材！';
+  },
+  onEnded: (st) => {
+    if (st.status === 'timeout' || st.status === 'failed') {
+      errorMsg.value = st.message || '官方登录引导已结束，未获取到有效凭据，请重试。';
+    } else if (st.message) {
+      noticeMsg.value = st.message;
+    }
+  },
+  onError: (msg) => {
+    errorMsg.value = msg;
+  },
+});
+
+async function handleStartBookshelfLogin() {
+  noticeMsg.value = '';
+  await startBrowserLoginFlow();
+}
+
+async function handleCancelBookshelfLogin() {
+  const st = await cancelBrowserLoginFlow();
+  if (st?.message) {
+    noticeMsg.value = st.message;
+  }
+}
 
 const platFilter = reactive({
   stage: '',
@@ -430,16 +512,19 @@ function isSafeHttpUrl(rawUrl: string | null | undefined): boolean {
 function clearMessages() {
   noticeMsg.value = '';
   errorMsg.value = '';
+  errorCode.value = '';
   errorPreviewUrl.value = null;
   errorFallbackHint.value = null;
 }
 
 function captureError(err: unknown, fallback: string) {
   if (err instanceof ApiError) {
+    errorCode.value = err.code;
     errorMsg.value = `[${err.code}] ${err.message}`;
     errorPreviewUrl.value = err.previewUrl ?? null;
     errorFallbackHint.value = err.fallbackHint ?? null;
   } else {
+    errorCode.value = '';
     errorMsg.value = err instanceof Error ? err.message : fallback;
   }
 }
@@ -588,6 +673,7 @@ onMounted(async () => {
   await Promise.all([
     loadBooks(),
     settingsStore.fetchTianjinVersions().catch(() => undefined),
+    syncBrowserLoginStatus().catch(() => undefined),
   ]);
 });
 </script>
@@ -596,6 +682,13 @@ onMounted(async () => {
 .header-btns {
   display: flex;
   gap: 8px;
+}
+.browser-login-banner {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
 }
 .section-head {
   display: flex;

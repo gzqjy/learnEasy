@@ -87,6 +87,10 @@ class ZxxPlatformConfig(BaseModel):
     detail_url_template: str = ""
     pdf_url_template: str = ""
     preview_url_template: str = ""
+    login_url: str = ""
+    browser_profile_dir: str = "./data/zxx_browser_profile"
+    browser_login_timeout_seconds: float | None = 180.0
+    browser_login_poll_interval_seconds: float | None = 1.5
     timeout_seconds: float | None = None
     user_agent: str = ""
     # 敏感凭据字段：仅由环境变量或 0600 secrets.json 注入，绝不入库明文 SQLite
@@ -101,6 +105,8 @@ class ZxxPlatformConfig(BaseModel):
         "detail_url_template",
         "pdf_url_template",
         "preview_url_template",
+        "login_url",
+        "browser_profile_dir",
         "user_agent",
         "cookie",
         "x_nd_auth",
@@ -111,6 +117,20 @@ class ZxxPlatformConfig(BaseModel):
     @classmethod
     def _normalize_str_fields(cls, value: object) -> str:
         return _coerce_none_to_empty_str(value)
+
+    @field_validator("browser_login_timeout_seconds")
+    @classmethod
+    def _validate_browser_login_timeout(cls, value: float | None) -> float | None:
+        if value is not None and (not math.isfinite(value) or value < 10.0 or value > 900.0):
+            raise ValueError("浏览器登录超时 browser_login_timeout_seconds 必须在 10 至 900 秒之间")
+        return value
+
+    @field_validator("browser_login_poll_interval_seconds")
+    @classmethod
+    def _validate_browser_login_poll_interval(cls, value: float | None) -> float | None:
+        if value is not None and (not math.isfinite(value) or value < 0.2 or value > 10.0):
+            raise ValueError("浏览器登录轮询间隔 browser_login_poll_interval_seconds 必须在 0.2 至 10 秒之间")
+        return value
 
 
 class OcrPluginConfig(BaseModel):

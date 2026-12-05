@@ -54,7 +54,13 @@ from app.parser import (
     TocExtractor,
     VlmPageImageParser,
 )
-from app.sources import LocalPdfSource, SourceAccessError, ZxxPlatformSource
+from app.sources import (
+    BrowserLoginError,
+    LocalPdfSource,
+    SourceAccessError,
+    ZxxBrowserLoginManager,
+    ZxxPlatformSource,
+)
 from app.tasks import TaskContext, TaskManager, TaskRecord
 from app.tianjin import TianjinRegistry
 
@@ -153,6 +159,7 @@ class AppContainer:
     question_bank: QuestionBankService
     pdf_crop_manager: PdfCropManager
     plot_engine: PlotEngine
+    zxx_browser_login: ZxxBrowserLoginManager
 
     @classmethod
     def from_config(
@@ -188,6 +195,7 @@ class AppContainer:
         zxx_source = ZxxPlatformSource(
             config_loader, db, tianjin_registry, http_client=zxx_http_client
         )
+        zxx_browser_login = ZxxBrowserLoginManager(config_loader)
         local_pdf_source = LocalPdfSource(config_loader, db)
         toc_extractor = TocExtractor(config_loader, db, llm_router)
         vlm_page_parser = VlmPageImageParser(llm_router)
@@ -253,6 +261,7 @@ class AppContainer:
             question_bank=question_bank,
             pdf_crop_manager=pdf_crop_manager,
             plot_engine=plot_engine,
+            zxx_browser_login=zxx_browser_login,
         )
 
     def register_all_task_handlers(self) -> None:
@@ -494,6 +503,12 @@ def register_exception_handlers(app: FastAPI) -> None:
         msg = str(exc)
         status_code = 400 if "未配置" in msg else 502
         return _error_response(status_code, "OCR_PLUGIN_ERROR", msg)
+
+    @app.exception_handler(BrowserLoginError)
+    async def _handle_browser_login_error(
+        _request: Request, exc: BrowserLoginError
+    ) -> JSONResponse:
+        return _error_response(400, "BROWSER_LOGIN_ERROR", str(exc))
 
     @app.exception_handler(LLMConfigError)
     async def _handle_llm_config_error(

@@ -1335,3 +1335,103 @@ def test_phase2_e2e_a3_double_answer_sheet_zero_leak_and_bank_spa(
             )
             assert bad_export.status_code == 400
             assert bad_export.json()["code"] == "EXPORTER_INVALID_ARGUMENT"
+
+
+def test_phase2_e2e_browser_login_autofill_and_platform_download(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """闭环 6：未登录返回 AUTH_MISSING → 一键可见 Chrome 官方登录自动回填 0600 凭据 → 立即成功下载平台教材 PDF 入库。"""
+    import time
+
+    from tests.e2e.pdf_fixtures import build_primary_math_pdf
+    from tests.unit.test_zxx_browser_login import _create_fake_chrome_script
+
+    _clear_env_vars(monkeypatch)
+    monkeypatch.setenv("DISPLAY", ":99")
+
+    content_id = "zxx-primary-math-4a"
+    pdf_path = build_primary_math_pdf(tmp_path / "primary_math.pdf")
+    pdf_bytes = pdf_path.read_bytes()
+    auto_token = "E2E_AUTO_LOGIN_TOKEN_20261205"
+    auto_mac = "E2E_AUTO_LOGIN_MACKEY_20261205"
+
+    with MockZxxPlatformServer(
+        pdf_by_content_id={content_id: pdf_bytes}
+    ) as zxx_srv, MockOpenAIServer() as llm_srv:
+        fake_chrome, _ = _create_fake_chrome_script(
+            tmp_path / "e2e_chrome",
+            page_url=f"{zxx_srv.base_url}/tchMaterial",
+            storage_sequence=[
+                [],
+                [
+                    {
+                        "key": "ND_UC_AUTH-e2e&ncet-xedu&token",
+                        "value": json.dumps(
+                            {
+                                "value": json.dumps(
+                                    {"access_token": auto_token, "mac_key": auto_mac}
+                                )
+                            }
+                        ),
+                    }
+                ],
+            ],
+        )
+
+        cfg_path = _write_e2e_settings_yaml(
+            tmp_path, zxx_server=zxx_srv, openai_server=llm_srv
+        )
+        cfg_data = yaml.safe_load(cfg_path.read_text(encoding="utf-8"))
+        cfg_data["tools"]["chrome_bin"] = str(fake_chrome)
+        cfg_data["zxx_platform"]["login_url"] = f"{zxx_srv.base_url}/tchMaterial"
+        cfg_data["zxx_platform"]["browser_profile_dir"] = str(
+            tmp_path / "data" / "zxx_browser_profile"
+        )
+        cfg_data["zxx_platform"]["browser_login_timeout_seconds"] = 15.0
+        cfg_data["zxx_platform"]["browser_login_poll_interval_seconds"] = 0.2
+        cfg_path.write_text(yaml.safe_dump(cfg_data, allow_unicode=True), encoding="utf-8")
+
+        app = create_app(config_path=cfg_path)
+        with TestClient(app) as client:
+            # 1. 同步目录并在未登录状态下尝试下载 -> 预期返回 401 AUTH_MISSING
+            sync_resp = client.post("/api/platform/sync")
+            assert sync_resp.status_code == 200
+            dl_fail = client.post(
+                "/api/platform/download", json={"content_id": content_id}
+            )
+            assert dl_fail.status_code == 401
+            assert dl_fail.json()["code"] == "AUTH_MISSING"
+
+            # 2. 触发一键可见 Chrome 官方登录并轮询直至自动回填 0600 凭据成功
+            start_resp = client.post("/api/settings/zxx/browser-login/start")
+            assert start_resp.status_code == 200
+            assert start_resp.json()["status"] == "waiting_for_login"
+
+            deadline = time.monotonic() + 8.0
+            st_data: dict[str, Any] = {}
+            while time.monotonic() < deadline:
+                r = client.get("/api/settings/zxx/browser-login/status")
+                assert r.status_code == 200
+                st_data = r.json()
+                if st_data["status"] != "waiting_for_login":
+                    break
+                time.sleep(0.15)
+
+            assert st_data["status"] == "succeeded"
+            assert auto_token not in json.dumps(st_data, ensure_ascii=False)
+            assert auto_mac not in json.dumps(st_data, ensure_ascii=False)
+
+            secrets_file = tmp_path / "data" / "secrets.json"
+            assert secrets_file.is_file()
+            assert (secrets_file.stat().st_mode & 0o777) == 0o600
+
+            # 3. 无需人工复制粘贴，立即再次下载平台教材 PDF -> 应携带自动签名的 X-ND-AUTH 成功入库
+            dl_ok = client.post(
+                "/api/platform/download", json={"content_id": content_id}
+            )
+            assert dl_ok.status_code == 200, dl_ok.text
+            book = dl_ok.json()
+            assert book["source_type"] == "zxx"
+            assert book["page_count"] >= 1
+            assert Path(book["file_path"]).is_file()

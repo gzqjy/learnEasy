@@ -99,6 +99,30 @@ async def delete_secret(
     return container.config_loader.to_masked_dict(settings)
 
 
+@router.post("/settings/zxx/browser-login/start")
+async def start_zxx_browser_login(
+    container: AppContainer = Depends(get_container),
+) -> dict[str, Any]:
+    """拉起本机可见 Chrome 打开官方登录页，待用户本人完成登录后自动提取 ND_UC_AUTH 写入 0600 凭据。"""
+    return await container.zxx_browser_login.start_login()
+
+
+@router.get("/settings/zxx/browser-login/status")
+async def get_zxx_browser_login_status(
+    container: AppContainer = Depends(get_container),
+) -> dict[str, Any]:
+    """查询本机可见 Chrome 官方登录引导的实时脱敏状态（严禁返回明文凭据）。"""
+    return container.zxx_browser_login.get_status()
+
+
+@router.post("/settings/zxx/browser-login/cancel")
+async def cancel_zxx_browser_login(
+    container: AppContainer = Depends(get_container),
+) -> dict[str, Any]:
+    """主动取消正在等待中的官方登录引导并关闭 Chrome 引导窗口。"""
+    return await container.zxx_browser_login.cancel_login()
+
+
 @router.post("/settings/llm/test/{role}")
 async def test_llm_connection(
     role: str,

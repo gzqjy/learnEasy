@@ -176,8 +176,90 @@
       <h2 class="le-card-title">国家智慧教育平台凭据、混合解析阈值与导出工具路径</h2>
 
       <h3 class="sub-sec-title">1. 平台合规凭据（写入 0600 secrets.json，严格脱敏）</h3>
+      <div class="browser-login-box mb-16">
+        <div class="browser-login-head">
+          <div>
+            <div class="auth-helper-title">
+              推荐方式：本机可见 Chrome 一键官方登录（免 F12、自动回填凭据）
+              <span
+                v-if="
+                  isLocked('zxx_platform.access_token') ||
+                  isLocked('zxx_platform.mac_key') ||
+                  isLocked('zxx_platform.x_nd_auth')
+                "
+                class="le-lock-tag"
+              >
+                由环境变量覆写锁定
+              </span>
+            </div>
+            <div class="browser-login-desc">
+              点击后将在本机拉起独立可见 Chrome 窗口打开官方登录页，由您本人完成扫码/账密登录及任何风控验证；登录成功后自动提取
+              <code>access_token</code> 与 <code>mac_key</code> 写入 0600 凭据并关闭窗口（绝不保存密码或绕过验证）。
+            </div>
+          </div>
+          <div class="browser-login-actions">
+            <button
+              type="button"
+              class="le-btn le-btn-primary le-btn-sm"
+              data-testid="zxx-browser-login-start"
+              :disabled="
+                browserLoginBusy ||
+                browserLoginWaiting ||
+                isLocked('zxx_platform.access_token') ||
+                isLocked('zxx_platform.mac_key') ||
+                isLocked('zxx_platform.x_nd_auth')
+              "
+              @click="handleStartZxxBrowserLogin"
+            >
+              {{
+                browserLoginWaiting
+                  ? '等待窗口完成登录...'
+                  : maskedPlatformSecret('access_token')
+                    ? '重新登录刷新凭据'
+                    : '一键打开官方登录页获取凭据'
+              }}
+            </button>
+            <button
+              v-if="browserLoginWaiting"
+              type="button"
+              class="le-btn le-btn-danger le-btn-sm"
+              data-testid="zxx-browser-login-cancel"
+              :disabled="browserLoginBusy"
+              @click="handleCancelZxxBrowserLogin"
+            >
+              取消登录
+            </button>
+          </div>
+        </div>
+        <div v-if="browserLoginState && browserLoginState.status !== 'idle'" class="browser-login-status">
+          <span
+            class="le-badge"
+            :class="{
+              'le-badge-blue': browserLoginState.status === 'waiting_for_login',
+              'le-badge-green': browserLoginState.status === 'succeeded',
+              'le-badge-yellow':
+                browserLoginState.status === 'cancelled' || browserLoginState.status === 'timeout',
+              'le-badge-red': browserLoginState.status === 'failed',
+            }"
+          >
+            {{
+              browserLoginState.status === 'waiting_for_login'
+                ? `等待登录（剩余 ${browserLoginState.remaining_seconds} 秒）`
+                : browserLoginState.status === 'succeeded'
+                  ? '凭据已自动写入'
+                  : browserLoginState.status === 'timeout'
+                    ? '登录超时'
+                    : browserLoginState.status === 'cancelled'
+                      ? '已取消'
+                      : '异常'
+            }}
+          </span>
+          <span class="browser-login-msg">{{ browserLoginState.message }}</span>
+        </div>
+      </div>
+
       <div class="auth-helper-box mb-16">
-        <div class="auth-helper-title">如何获取本人登录凭据（仅限本人合法登录账号，严禁代注册或绕过验证）</div>
+        <div class="auth-helper-title">备选方式：手动复制粘贴本人 ND_UC_AUTH 凭据（适用于无图形桌面环境）</div>
         <ol class="auth-helper-steps">
           <li>在浏览器打开国家中小学智慧教育平台（<code>basic.smartedu.cn</code>）并用本人手机号完成登录。</li>
           <li>按 <code>F12</code> 打开开发者工具 → 切换到 <strong>控制台 (Console)</strong>，输入并回车：<code>copy(Object.entries(localStorage).find(([k]) =&gt; k.startsWith('ND_UC_AUTH'))?.[1] || '')</code></li>
@@ -697,6 +779,7 @@ import type {
   TextbookVersionEntry,
 } from '@/api/client';
 import { useSettingsStore } from '@/stores/settings';
+import { useZxxBrowserLogin } from '@/composables/useZxxBrowserLogin';
 import { normalizeOptionalNumber } from '@/utils/number';
 import { parseSmartEduAuthJson } from '@/utils/zxxAuthHelper';
 
@@ -708,6 +791,45 @@ const noticeMsg = ref('');
 const errorMsg = ref('');
 const testingRole = ref<LLMRole | null>(null);
 const rawAuthJsonDraft = ref('');
+
+const {
+  loginState: browserLoginState,
+  busy: browserLoginBusy,
+  isWaiting: browserLoginWaiting,
+  startLogin: startBrowserLoginFlow,
+  cancelLogin: cancelBrowserLoginFlow,
+  syncStatus: syncBrowserLoginStatus,
+} = useZxxBrowserLogin({
+  onSucceeded: async (st) => {
+    await settingsStore.fetchSettings();
+    syncFormsFromStore();
+    noticeMsg.value = st.message || '已成功获取官方登录凭据并安全写入 0600 secrets.json。';
+  },
+  onEnded: (st) => {
+    if (st.status === 'failed' || st.status === 'timeout') {
+      errorMsg.value = st.message || '官方登录引导未完成，请重新尝试。';
+    } else if (st.message) {
+      noticeMsg.value = st.message;
+    }
+  },
+  onError: (msg) => {
+    errorMsg.value = msg;
+  },
+});
+
+async function handleStartZxxBrowserLogin() {
+  errorMsg.value = '';
+  noticeMsg.value = '';
+  await startBrowserLoginFlow();
+}
+
+async function handleCancelZxxBrowserLogin() {
+  errorMsg.value = '';
+  const st = await cancelBrowserLoginFlow();
+  if (st?.message) {
+    noticeMsg.value = st.message;
+  }
+}
 
 const LLM_ROLES: Array<{ key: AllLLMRole; title: string; desc: string }> = [
   { key: 'default', title: '默认回退槽位 (default)', desc: '子角色留空字段时自动继承此配置' },
@@ -1131,6 +1253,7 @@ onMounted(async () => {
     settingsStore.fetchToolchain(),
     settingsStore.fetchTianjinVersions().catch(() => undefined),
     settingsStore.fetchTianjinBlueprints().catch(() => undefined),
+    syncBrowserLoginStatus().catch(() => undefined),
   ]);
 });
 </script>
@@ -1147,6 +1270,43 @@ onMounted(async () => {
   border: 1px solid #cbd5e1;
   border-radius: 8px;
   padding: 12px 14px;
+}
+.browser-login-box {
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  border-radius: 8px;
+  padding: 12px 14px;
+}
+.browser-login-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.browser-login-desc {
+  font-size: 12px;
+  color: #1e3a8a;
+  line-height: 1.6;
+}
+.browser-login-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.browser-login-status {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px dashed #93c5fd;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: #1e293b;
+}
+.browser-login-msg {
+  flex: 1;
 }
 .auth-helper-title {
   font-weight: 600;

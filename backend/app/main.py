@@ -80,6 +80,7 @@ def create_app(
         try:
             yield
         finally:
+            await active_container.zxx_browser_login.shutdown()
             await active_container.task_manager.shutdown()
 
     app = FastAPI(

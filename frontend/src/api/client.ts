@@ -52,6 +52,20 @@ export interface BankConfig {
   max_import_batch: number;
 }
 
+export interface ZxxBrowserLoginStatusData {
+  session_id: string;
+  status: 'idle' | 'waiting_for_login' | 'succeeded' | 'cancelled' | 'timeout' | 'failed';
+  login_url: string;
+  started_at: string | null;
+  updated_at: string | null;
+  expires_at: string | null;
+  remaining_seconds: number;
+  message: string;
+  has_credentials: boolean;
+  access_token_masked: string;
+  mac_key_masked: string;
+}
+
 export interface AppSettingsData {
   server: {
     host: string;
@@ -75,6 +89,10 @@ export interface AppSettingsData {
     detail_url_template: string;
     pdf_url_template: string;
     preview_url_template: string;
+    login_url?: string;
+    browser_profile_dir?: string;
+    browser_login_timeout_seconds?: number | null;
+    browser_login_poll_interval_seconds?: number | null;
     timeout_seconds: number | null;
     user_agent: string;
     cookie: string;
@@ -803,6 +821,19 @@ export const apiClient = {
   deleteSecret: (key: string) =>
     requestJson<AppSettingsData>(`/settings/secrets/${key}`, {
       method: 'DELETE',
+    }),
+
+  startZxxBrowserLogin: () =>
+    requestJson<ZxxBrowserLoginStatusData>('/settings/zxx/browser-login/start', {
+      method: 'POST',
+    }),
+
+  getZxxBrowserLoginStatus: () =>
+    requestJson<ZxxBrowserLoginStatusData>('/settings/zxx/browser-login/status'),
+
+  cancelZxxBrowserLogin: () =>
+    requestJson<ZxxBrowserLoginStatusData>('/settings/zxx/browser-login/cancel', {
+      method: 'POST',
     }),
 
   testLlmConnection: (role: LLMRole) =>
