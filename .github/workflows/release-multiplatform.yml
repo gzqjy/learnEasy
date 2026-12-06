@@ -327,7 +327,14 @@ jobs:
   publish-release:
     name: Publish GitHub Release
     needs: [resolve-version, build-macos, build-windows, build-linux-amd64, build-linux-arm64, build-linux-loongson, build-android]
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: >-
+      always() &&
+      startsWith(github.ref, 'refs/tags/v') &&
+      (needs.build-macos.result == 'success' ||
+       needs.build-windows.result == 'success' ||
+       needs.build-linux-amd64.result == 'success' ||
+       needs.build-linux-arm64.result == 'success' ||
+       needs.build-android.result == 'success')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
