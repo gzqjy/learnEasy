@@ -1,462 +1,317 @@
-"""智能组卷、跨册防超纲检验、双向细目表、分大题命题、二次验算、精编调序与三格式导出路由。"""
+"""模块 3：试卷组卷与双模式答案二维码路由（含局域网手机解析与标错同步端点）。"""
 
 from __future__ import annotations
 
 from typing import Any
 
-from fastapi import APIRouter, Body, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel
 
-from app.api.deps import (
-    AppContainer,
-    build_artifact_response,
-    get_container,
-    list_dict_response,
-    serialize_model_data,
-)
-from app.exam import BankMixOptions, ExamType, SpecTableItem, SpecValidationError
-from app.tianjin import ExamBlueprint
+from app.ai.service import AIServiceError
+from app.api.container import AppContainer, get_container
+from app.infra.chrome_pdf import PdfRenderError
 
-router = APIRouter(prefix="/api", tags=["exams"])
+router = APIRouter(tags=["exams"])
 
 
-class PreflightRequest(BaseModel):
-    """跨册选单元范围校验与前置缺页/知识点盘点请求体。"""
-
-    model_config = ConfigDict(extra="ignore")
-
-    stage: str
-    subject: str
-    unit_ids: list[str] = Field(default_factory=list)
-
-
-class CreateExamRequest(BaseModel):
-    """创建试卷草稿请求体（支持直接传 blueprint 对象或传 blueprint_id 引用）。"""
-
-    model_config = ConfigDict(extra="ignore")
-
-    title: str
-    stage: str
-    grade: str = ""
-    subject: str
-    exam_type: ExamType
-    unit_ids: list[str] = Field(default_factory=list)
-    blueprint_id: str | None = None
-    blueprint: ExamBlueprint | None = None
-    audit_enabled: bool = True
+class GenerateExamBody(BaseModel):
+    student_id: str | None = None
+    textbook_id: str
+    exam_type: str = "unit"
+    chapter_ids: list[str] | None = None
+    title: str = ""
+    difficulty: str = "balanced"
+    question_count: int | None = None
+    weak_point_weighted: bool = True
+    qr_mode: str | None = None
 
 
-class RegenerateRequest(BaseModel):
-    """单题或共享材料题组 AI 重出请求体。"""
-
-    model_config = ConfigDict(extra="ignore")
-
-    instruction: str = ""
-
-
-class GenerateExamRequest(BaseModel):
-    """智能命题任务提交请求体（可选支持二期本地题库混排抽题与风格样本注入配置）。"""
-
-    model_config = ConfigDict(extra="ignore")
-
-    bank_mix: BankMixOptions | None = None
-    bank_mix_ratio: float | None = None
-    prefer_real_exam: bool | None = None
-    avoid_history_duplicates: bool | None = None
-    inject_style_samples: bool | None = None
-    max_style_samples: int | None = None
-    exclude_bank_ids: list[str] | None = None
-
-    def resolve_bank_mix(self) -> BankMixOptions | None:
-        """提取并校验题库混排选项；未传入任何混排参数时返回 None 保持一期兼容行为。"""
-        if self.bank_mix is not None:
-            return self.bank_mix
-        top_fields = {
-            key: val
-            for key, val in {
-                "bank_mix_ratio": self.bank_mix_ratio,
-                "prefer_real_exam": self.prefer_real_exam,
-                "avoid_history_duplicates": self.avoid_history_duplicates,
-                "inject_style_samples": self.inject_style_samples,
-                "max_style_samples": self.max_style_samples,
-                "exclude_bank_ids": self.exclude_bank_ids,
-            }.items()
-            if val is not None
-        }
-        if not top_fields:
-            return None
-        return BankMixOptions.model_validate(top_fields)
+class BackfillExamsBody(BaseModel):
+    student_id: str | None = None
+    textbook_id: str
+    difficulty: str = "balanced"
+    question_count: int = 10
+    weak_point_weighted: bool = True
+    qr_mode: str | None = None
+    concurrency: int = 3
 
 
-class DepositBankRequest(BaseModel):
-    """将已生成试卷中的普通单题沉淀回流至本地题库请求体。"""
-
-    model_config = ConfigDict(extra="ignore")
-
-    only_passed: bool | None = None
-    include_unpassed: bool | None = None
+class UpdateQrModeBody(BaseModel):
+    qr_mode: str
 
 
-@router.get("/textbooks/{textbook_id}/suggest-units")
-async def suggest_default_units(
-    textbook_id: str,
-    exam_type: ExamType = Query(default="unit"),
-    container: AppContainer = Depends(get_container),
-) -> dict[str, Any]:
-    """按考试类型（单元/月考/期中/期末）自动推荐默认考查单元范围。"""
-    unit_ids = container.scope_planner.suggest_default_units(textbook_id, exam_type)
-    all_units = container.toc_extractor.list_units(textbook_id)
-    unit_by_id = {str(u["id"]): u for u in all_units}
-    selected_units = [unit_by_id[uid] for uid in unit_ids if uid in unit_by_id]
-    return {
-        "textbook_id": textbook_id,
-        "exam_type": exam_type,
-        "unit_ids": unit_ids,
-        "units": selected_units,
-    }
+class MarkWrongBody(BaseModel):
+    is_wrong: bool = True
+    student_answer_md: str = ""
+    error_reason: str = "概念不清"
 
 
-@router.post("/exams/preflight")
-async def preflight_exam_scope(
-    body: PreflightRequest,
-    container: AppContainer = Depends(get_container),
-) -> dict[str, Any]:
-    """强校验同段同科跨册范围合法性、计算未学禁区并统计待补齐页数与知识点。"""
-    report = container.scope_planner.preflight_scope(
-        body.stage, body.subject, body.unit_ids
-    )
-    return report.model_dump()
+class BatchWrongBody(BaseModel):
+    items: list[dict[str, Any]]
 
 
-@router.post("/exams")
-async def create_exam(
-    body: CreateExamRequest,
-    container: AppContainer = Depends(get_container),
-) -> dict[str, Any]:
-    """校验范围与蓝图后创建试卷草稿并写入跨册源单元关联表。"""
-    if body.blueprint is not None:
-        resolved_blueprint = body.blueprint
-    elif body.blueprint_id and body.blueprint_id.strip():
-        resolved_blueprint = container.tianjin_registry.get_blueprint(
-            body.blueprint_id.strip()
-        )
-    else:
-        matched = container.tianjin_registry.list_blueprints(
-            stage=body.stage, subject=body.subject, exam_type=body.exam_type
-        )
-        if not matched:
-            raise ValueError(
-                f"未找到学段 '{body.stage}' 学科 '{body.subject}' 卷型 '{body.exam_type}' 的默认试卷蓝图，"
-                "请显式传入 blueprint_id 或 blueprint 配置"
-            )
-        resolved_blueprint = matched[0]
-
-    exam = container.scope_planner.create_exam_draft(
-        title=body.title,
-        stage=body.stage,
-        grade=body.grade,
-        subject=body.subject,
-        exam_type=body.exam_type,
-        unit_ids=body.unit_ids,
-        blueprint=resolved_blueprint,
-        audit_enabled=body.audit_enabled,
-    )
-    return serialize_model_data(exam)
+class RedrawFigureBody(BaseModel):
+    user_hint: str = ""
 
 
-@router.get("/exams")
+@router.get("/api/exams")
 async def list_exams(
-    stage: str | None = Query(default=None),
-    subject: str | None = Query(default=None),
-    exam_type: str | None = Query(default=None),
-    status: str | None = Query(default=None),
-    container: AppContainer = Depends(get_container),
+    student_id: str | None = None,
+    textbook_id: str | None = None,
+    c: AppContainer = Depends(get_container),
 ) -> dict[str, Any]:
-    """查询试卷列表，支持按学段、学科、卷型与状态筛选。"""
-    with container.db.connect() as conn:
-        rows = conn.execute(
-            """
-            SELECT
-                e.*,
-                (SELECT COUNT(*) FROM exam_source_units esu WHERE esu.exam_id = e.id) AS unit_count,
-                (SELECT COUNT(*) FROM exam_questions eq WHERE eq.exam_id = e.id) AS question_count
-            FROM exams e
-            ORDER BY e.created_at DESC, e.rowid DESC
-            """
-        ).fetchall()
+    stu = c.students.get_student(student_id)
+    return {"items": c.exams.list_exams(stu["id"], textbook_id)}
 
-    items: list[dict[str, Any]] = []
-    for row in rows:
-        if stage and str(row["stage"]) != stage:
-            continue
-        if subject and str(row["subject"]) != subject:
-            continue
-        if exam_type and str(row["exam_type"]) != exam_type:
-            continue
-        if status and str(row["status"]) != status:
-            continue
-        items.append(
-            {
-                "id": str(row["id"]),
-                "title": str(row["title"]),
-                "stage": str(row["stage"]),
-                "grade": str(row["grade"]),
-                "subject": str(row["subject"]),
-                "exam_type": str(row["exam_type"]),
-                "primary_textbook_id": (
-                    str(row["primary_textbook_id"])
-                    if row["primary_textbook_id"] is not None
-                    else None
-                ),
-                "total_score": float(row["total_score"]),
-                "duration_minutes": int(row["duration_minutes"]),
-                "audit_enabled": bool(row["audit_enabled"]),
-                "status": str(row["status"]),
-                "created_at": str(row["created_at"]),
-                "unit_count": int(row["unit_count"]),
-                "question_count": int(row["question_count"]),
-            }
+
+@router.post("/api/exams/generate")
+async def generate_exam(body: GenerateExamBody, c: AppContainer = Depends(get_container)) -> dict[str, Any]:
+    stu = c.students.get_student(body.student_id)
+    try:
+        exam = await c.exams.generate_exam(
+            student_id=stu["id"],
+            textbook_id=body.textbook_id,
+            exam_type=body.exam_type,
+            chapter_ids=body.chapter_ids,
+            title=body.title,
+            difficulty=body.difficulty,
+            question_count=body.question_count,
+            weak_point_weighted=body.weak_point_weighted,
+            qr_mode=body.qr_mode,
         )
-    return list_dict_response(items)
+        return {"exam": exam}
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except (AIServiceError, ValueError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
-@router.get("/exams/{exam_id}")
-async def get_exam_detail(
-    exam_id: str,
-    container: AppContainer = Depends(get_container),
-) -> dict[str, Any]:
-    """获取试卷完整详情（元信息、蓝图、细目表、大题分组与挂接配图资产）。"""
-    detail = container.exam_editor.get_exam_detail(exam_id)
-    return serialize_model_data(detail)
-
-
-@router.delete("/exams/{exam_id}")
-async def delete_exam(
-    exam_id: str,
-    container: AppContainer = Depends(get_container),
-) -> dict[str, Any]:
-    """级联删除试卷、题组、题目记录及全部关联配图磁盘文件。"""
-    exam_record = container.scope_planner.get_exam(exam_id)
-    clean_id = exam_record["id"]
-    container.question_generator._delete_section_figures(clean_id)
-    with container.db.connect() as conn:
-        conn.execute("BEGIN IMMEDIATE;")
-        conn.execute("DELETE FROM exams WHERE id = ?", (clean_id,))
-    return {"deleted": True, "id": clean_id}
-
-
-@router.post("/exams/{exam_id}/prepare-and-spec")
-async def start_prepare_and_spec(
-    exam_id: str,
-    container: AppContainer = Depends(get_container),
-) -> dict[str, Any]:
-    """提交“自动补齐解析 → 自动补齐知识点 → 生成双向细目表”复合异步任务。"""
-    task_id = container.scope_planner.submit_prepare_and_spec_pipeline(exam_id)
-    return {
-        "task_id": task_id,
-        "status": "pending",
-        "exam_id": exam_id,
-    }
-
-
-@router.put("/exams/{exam_id}/spec")
-async def save_exam_spec(
-    exam_id: str,
-    payload: list[dict[str, Any]] | dict[str, Any],
-    container: AppContainer = Depends(get_container),
-) -> dict[str, Any]:
-    """保存人工调整后的双向细目表（执行总分/大题/单元覆盖刚性校验）。"""
-    raw_items: Any
-    if isinstance(payload, list):
-        raw_items = payload
-    elif isinstance(payload, dict):
-        if isinstance(payload.get("items"), list):
-            raw_items = payload["items"]
-        elif isinstance(payload.get("spec_table"), list):
-            raw_items = payload["spec_table"]
-        else:
-            raise SpecValidationError("请求体必须包含 items 或 spec_table 细目表列表")
-    else:
-        raise SpecValidationError("双向细目表请求体格式无效")
-
-    validated_items: list[SpecTableItem] = []
-    for idx, entry in enumerate(raw_items, start=1):
-        try:
-            validated_items.append(SpecTableItem.model_validate(entry))
-        except (ValidationError, ValueError) as exc:
-            raise SpecValidationError(f"第 {idx} 条细目表数据格式非法: {exc}") from exc
-
-    saved_items = container.spec_generator.save_spec_table(exam_id, validated_items)
-    return {
-        "exam_id": exam_id,
-        "items": [item.model_dump() for item in saved_items],
-        "total": len(saved_items),
-    }
-
-
-@router.post("/exams/{exam_id}/generate")
-async def start_exam_generation(
-    exam_id: str,
-    body: GenerateExamRequest | None = Body(default=None),
-    container: AppContainer = Depends(get_container),
-) -> dict[str, Any]:
-    """提交按细目表分大题智能命题异步任务（支持可选题库混排与真题风格注入参数）。"""
-    exam_record = container.scope_planner.get_exam(exam_id)
-    if not exam_record["spec_table"]:
-        raise ValueError(
-            f"试卷 {exam_record['id']} 尚未确认双向细目表，请先生成或保存细目表后再命题"
+@router.post("/api/exams/backfill")
+async def backfill_unit_exams(body: BackfillExamsBody, c: AppContainer = Depends(get_container)) -> dict[str, Any]:
+    stu = c.students.get_student(body.student_id)
+    try:
+        return await c.exams.backfill_unit_exams(
+            student_id=stu["id"],
+            textbook_id=body.textbook_id,
+            difficulty=body.difficulty,
+            question_count=body.question_count,
+            weak_point_weighted=body.weak_point_weighted,
+            qr_mode=body.qr_mode,
+            concurrency=body.concurrency,
         )
-    task_payload: dict[str, Any] = {"exam_id": exam_record["id"]}
-    bank_mix = body.resolve_bank_mix() if body is not None else None
-    if bank_mix is not None:
-        task_payload["bank_mix"] = bank_mix.model_dump(mode="json")
-
-    task_id = container.task_manager.submit_task(
-        "exam_generate",
-        exam_record["id"],
-        task_payload,
-        stage_name="exam_generate",
-    )
-    return {
-        "task_id": task_id,
-        "status": "pending",
-        "exam_id": exam_record["id"],
-    }
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except (AIServiceError, ValueError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
-@router.post("/exams/{exam_id}/audit")
-async def start_exam_audit(
+@router.get("/api/exams/{exam_id}")
+async def get_exam(exam_id: str, c: AppContainer = Depends(get_container)) -> dict[str, Any]:
+    try:
+        return {"exam": c.exams.get_exam(exam_id)}
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.delete("/api/exams/{exam_id}")
+async def delete_exam(exam_id: str, c: AppContainer = Depends(get_container)) -> dict[str, Any]:
+    c.exams.delete_exam(exam_id)
+    return {"deleted": True}
+
+
+@router.post("/api/exams/{exam_id}/repair-figures")
+async def repair_exam_figures(exam_id: str, c: AppContainer = Depends(get_container)) -> dict[str, Any]:
+    try:
+        return await c.exams.repair_missing_figures(exam_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except (AIServiceError, ValueError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.post("/api/exams/{exam_id}/questions/{question_id}/redraw-figure")
+async def redraw_exam_question_figure(
     exam_id: str,
-    container: AppContainer = Depends(get_container),
-) -> dict[str, Any]:
-    """提交独立二次验算与规则审校异步任务。"""
-    exam_record = container.scope_planner.get_exam(exam_id)
-    with container.db.connect() as conn:
-        q_row = conn.execute(
-            "SELECT 1 FROM exam_questions WHERE exam_id = ? LIMIT 1",
-            (exam_record["id"],),
-        ).fetchone()
-    if q_row is None:
-        raise ValueError(f"试卷 {exam_record['id']} 尚无已生成的试题，无法执行审校")
-
-    task_id = container.task_manager.submit_task(
-        "exam_audit",
-        exam_record["id"],
-        {"exam_id": exam_record["id"]},
-        stage_name="exam_audit",
-    )
-    return {
-        "task_id": task_id,
-        "status": "pending",
-        "exam_id": exam_record["id"],
-    }
-
-
-@router.put("/questions/{question_id}")
-async def update_question(
     question_id: str,
-    patch: dict[str, Any],
-    container: AppContainer = Depends(get_container),
+    body: RedrawFigureBody,
+    c: AppContainer = Depends(get_container),
 ) -> dict[str, Any]:
-    """修订单道试题内容、分值或人工确认审校状态，实时重算试卷总分。"""
-    return container.exam_editor.update_question(question_id, patch)
+    try:
+        return await c.exams.redraw_question_figure(exam_id, question_id, user_hint=body.user_hint)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except (AIServiceError, ValueError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
-@router.post("/questions/{question_id}/regenerate")
-async def regenerate_question(
+@router.put("/api/exams/{exam_id}/qr-mode")
+async def update_exam_qr_mode(
+    exam_id: str,
+    body: UpdateQrModeBody,
+    c: AppContainer = Depends(get_container),
+) -> dict[str, Any]:
+    try:
+        return {"exam": c.exams.update_qr_mode(exam_id, body.qr_mode)}
+    except (KeyError, ValueError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.post("/api/exams/{exam_id}/questions/{question_id}/figure")
+async def upload_question_figure(
+    exam_id: str,
     question_id: str,
-    body: RegenerateRequest | None = Body(default=None),
-    container: AppContainer = Depends(get_container),
+    file: UploadFile = File(...),
+    c: AppContainer = Depends(get_container),
 ) -> dict[str, Any]:
-    """根据审校意见与用户修订指令 AI 重出单道试题。"""
-    instruction = body.instruction if body is not None else ""
-    return await container.exam_editor.regenerate_question(
-        question_id, instruction=instruction
-    )
+    data = await file.read()
+    try:
+        exam = c.exams.attach_question_image(exam_id, question_id, data, file.filename or "fig.png")
+        return {"exam": exam}
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
-@router.put("/question-groups/{group_id}")
-async def update_question_group(
-    group_id: str,
-    patch: dict[str, Any],
-    container: AppContainer = Depends(get_container),
-) -> dict[str, Any]:
-    """在线修订共享材料题组标题、材料正文或英语听力原文脚本。"""
-    return container.exam_editor.update_group(group_id, patch)
-
-
-@router.post("/question-groups/{group_id}/regenerate")
-async def regenerate_question_group(
-    group_id: str,
-    body: RegenerateRequest | None = Body(default=None),
-    container: AppContainer = Depends(get_container),
-) -> dict[str, Any]:
-    """整组重出共享材料/听力原文脚本及全部子题（严守题量与子题分值不变）。"""
-    instruction = body.instruction if body is not None else ""
-    return await container.exam_editor.regenerate_group(
-        group_id, instruction=instruction
-    )
-
-
-@router.put("/exams/{exam_id}/sections/{section_index}/reorder")
-async def reorder_section_items(
+@router.post("/api/exams/{exam_id}/questions/{question_id}/wrong")
+async def mark_exam_question_wrong(
     exam_id: str,
-    section_index: int,
-    payload: list[dict[str, str]] | dict[str, Any],
-    container: AppContainer = Depends(get_container),
+    question_id: str,
+    body: MarkWrongBody,
+    c: AppContainer = Depends(get_container),
 ) -> dict[str, Any]:
-    """大题内原子调序（严禁将共享材料题组下属子题拆散为独立单题），并重排全卷题号。"""
-    raw_entries: Any
-    if isinstance(payload, list):
-        raw_entries = payload
-    elif isinstance(payload, dict):
-        if isinstance(payload.get("ordered_entries"), list):
-            raw_entries = payload["ordered_entries"]
-        elif isinstance(payload.get("items"), list):
-            raw_entries = payload["items"]
-        else:
-            raise ValueError("请求体必须包含 ordered_entries 或 items 排序列表")
-    else:
-        raise ValueError("排序请求体格式无效")
-
-    items = container.exam_editor.reorder_section_items(
-        exam_id, section_index, raw_entries
-    )
-    return {
-        "exam_id": exam_id,
-        "section_index": section_index,
-        "items": items,
-    }
+    try:
+        return c.exams.mark_question_wrong(
+            exam_id,
+            question_id,
+            is_wrong=body.is_wrong,
+            source_type="exam",
+            student_answer_md=body.student_answer_md,
+            error_reason=body.error_reason,
+        )
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
-@router.post("/exams/{exam_id}/deposit-bank")
-async def deposit_exam_to_bank(
+@router.post("/api/exams/{exam_id}/batch-wrong")
+async def batch_mark_exam_wrong(
     exam_id: str,
-    body: DepositBankRequest | None = Body(default=None),
-    container: AppContainer = Depends(get_container),
+    body: BatchWrongBody,
+    c: AppContainer = Depends(get_container),
 ) -> dict[str, Any]:
-    """一键将指定试卷中的独立普通单题沉淀至本地题库并关联 source_bank_id。"""
-    only_passed = True
-    if body is not None:
-        if body.only_passed is not None:
-            only_passed = body.only_passed
-        elif body.include_unpassed is not None:
-            only_passed = not body.include_unpassed
-    stats = container.question_bank.deposit_from_exam(exam_id, only_passed=only_passed)
-    return {"exam_id": exam_id, **stats}
+    try:
+        return c.exams.batch_mark_wrong(exam_id, body.items, source_type="exam")
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
-@router.get("/exams/{exam_id}/export")
-async def export_exam(
+@router.post("/api/exams/{exam_id}/photo-check")
+async def photo_check_exam(
     exam_id: str,
-    fmt: str = Query(default="md", alias="format"),
-    variant: str = Query(default="student"),
-    layout: str = Query(default="a4"),
-    container: AppContainer = Depends(get_container),
+    file: UploadFile = File(...),
+    auto_mark_wrong: bool = Form(False),
+    c: AppContainer = Depends(get_container),
+) -> dict[str, Any]:
+    data = await file.read()
+    try:
+        return await c.exams.photo_check_exam(
+            exam_id,
+            data,
+            file.filename or "exam_check.jpg",
+            auto_mark_wrong=auto_mark_wrong,
+            source_type="exam",
+        )
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except (AIServiceError, ValueError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.get("/api/exams/{exam_id}/pdf")
+async def export_exam_pdf(
+    exam_id: str,
+    variant: str = "student",
+    qr_mode: str | None = None,
+    c: AppContainer = Depends(get_container),
 ) -> FileResponse:
-    """导出学生空白卷、教师答案解析卷或配套答题卡（支持 pdf/docx/md 与 a4/a3_double 版式）。"""
-    artifact = container.document_exporter.export_exam(
-        exam_id, fmt, variant, layout=layout  # type: ignore[arg-type]
-    )
-    return build_artifact_response(artifact)
+    try:
+        exam = c.exams.get_exam(exam_id)
+        qr_bundle = c.exams.build_qr_bundle(exam, qr_mode=qr_mode) if qr_mode else exam.get("qr")
+        exported = c.exporter.export_exam_pdf(exam, variant=variant, qr_bundle=qr_bundle)
+        return FileResponse(
+            path=str(exported.file_path),
+            media_type="application/pdf",
+            filename=exported.download_name,
+        )
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except PdfRenderError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+
+# ---------- 移动端 H5 局域网扫码答案解析与标错同步端点 ----------
+
+
+@router.get("/api/mobile/exams/{share_token}")
+async def mobile_get_exam(share_token: str, c: AppContainer = Depends(get_container)) -> dict[str, Any]:
+    try:
+        exam = c.exams.get_exam_by_share_token(share_token)
+        return {"exam": exam}
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.post("/api/mobile/exams/{share_token}/questions/{question_id}/wrong")
+async def mobile_mark_question_wrong(
+    share_token: str,
+    question_id: str,
+    body: MarkWrongBody,
+    c: AppContainer = Depends(get_container),
+) -> dict[str, Any]:
+    try:
+        exam = c.exams.get_exam_by_share_token(share_token)
+        return c.exams.mark_question_wrong(
+            exam["id"],
+            question_id,
+            is_wrong=body.is_wrong,
+            source_type="exam_mobile",
+            student_answer_md=body.student_answer_md,
+            error_reason=body.error_reason,
+        )
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.post("/api/mobile/exams/{share_token}/batch-wrong")
+async def mobile_batch_mark_wrong(
+    share_token: str,
+    body: BatchWrongBody,
+    c: AppContainer = Depends(get_container),
+) -> dict[str, Any]:
+    try:
+        exam = c.exams.get_exam_by_share_token(share_token)
+        return c.exams.batch_mark_wrong(exam["id"], body.items, source_type="exam_mobile")
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.post("/api/mobile/exams/{share_token}/photo-check")
+async def mobile_photo_check_exam(
+    share_token: str,
+    file: UploadFile = File(...),
+    auto_mark_wrong: bool = Form(False),
+    c: AppContainer = Depends(get_container),
+) -> dict[str, Any]:
+    data = await file.read()
+    try:
+        exam = c.exams.get_exam_by_share_token(share_token)
+        return await c.exams.photo_check_exam(
+            exam["id"],
+            data,
+            file.filename or "mobile_exam_check.jpg",
+            auto_mark_wrong=auto_mark_wrong,
+            source_type="exam_mobile",
+        )
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except (AIServiceError, ValueError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc

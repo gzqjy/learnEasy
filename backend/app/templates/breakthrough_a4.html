@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <title>{{ title }}</title>
+  <link rel="stylesheet" href="{{ katex_base_uri }}/katex.min.css" />
+  <style>{{ print_css | safe }}</style>
+</head>
+<body>
+  <div class="doc-header">
+    <div class="doc-title-block">
+      <h1 class="doc-title">{{ title }}</h1>
+      <div class="doc-meta">
+        LearnEasy 难点提高专项突破
+        {% if book_title %} · {{ book_title }}{% endif %}
+        {% if targeted_weak_points %} · 已结合个人薄弱错题定向强化{% endif %}
+      </div>
+    </div>
+  </div>
+
+  {% if models %}
+  <div class="section-heading">一、高频重难点模型拆解</div>
+  {% for m in models %}
+  <div class="card">
+    <div class="card-title"><span class="badge">{{ m.knowledge_point }}</span>{{ m.title }}</div>
+    <div><strong>题型特征：</strong>{{ m.pattern_html | safe }}</div>
+    <div><strong>破题思路：</strong>{{ m.key_idea_html | safe }}</div>
+    {% if m.svg_content %}<div class="q-figure">{{ m.svg_content | safe }}</div>{% endif %}
+  </div>
+  {% endfor %}
+  {% endif %}
+
+  {% if methods %}
+  <div class="section-heading">二、解题通法步骤</div>
+  {% for m in methods %}
+  <div class="card">
+    <div class="card-title">{{ m.title }}</div>
+    <div>{{ m.steps_html | safe }}</div>
+    {% if m.applicable_html %}<div style="color:#475569;font-size:9.5pt;">适用场景：{{ m.applicable_html | safe }}</div>{% endif %}
+  </div>
+  {% endfor %}
+  {% endif %}
+
+  {% if traps %}
+  <div class="section-heading">三、命题陷阱与避坑清单</div>
+  {% for t in traps %}
+  <div class="card">
+    <div class="card-title">{{ t.title }}</div>
+    <div class="pitfall-grid">
+      <div class="pitfall-wrong"><strong>常见陷阱：</strong>{{ t.trap_html | safe }}</div>
+      <div class="pitfall-right"><strong>避坑策略：</strong>{{ t.avoid_html | safe }}</div>
+    </div>
+  </div>
+  {% endfor %}
+  {% endif %}
+
+  {% if multi_solutions %}
+  <div class="section-heading">四、母题一题多解</div>
+  {% for ms in multi_solutions %}
+  <div class="card">
+    <div class="card-title">{{ ms.title }}</div>
+    <div>{{ ms.problem_html | safe }}</div>
+    {% if ms.svg_content %}<div class="q-figure">{{ ms.svg_content | safe }}</div>{% endif %}
+    {% for s in ms.solutions %}
+    <div class="answer-box">
+      <strong>{{ s.method_name }}：</strong>{{ s.solution_html | safe }}
+    </div>
+    {% endfor %}
+  </div>
+  {% endfor %}
+  {% endif %}
+
+  {% if practices %}
+  <div class="section-heading">五、梯度变式训练与解析</div>
+  {% for p in practices %}
+  <div class="question-item card">
+    <div class="q-stem">
+      <span class="q-no">{{ p.idx }}.</span>
+      <span class="badge">{{ p.knowledge_point }}</span>
+      {{ p.stem_html | safe }}
+    </div>
+    {% if p.svg_content %}<div class="q-figure">{{ p.svg_content | safe }}</div>{% endif %}
+    {% if p.options_html %}
+    <div class="q-options">{% for opt in p.options_html %}<div>{{ opt | safe }}</div>{% endfor %}</div>
+    {% endif %}
+    <div class="answer-box">
+      <div><strong>参考答案：</strong>{{ p.answer_html | safe }}</div>
+      <div><strong>详细解析：</strong>{{ p.analysis_html | safe }}</div>
+    </div>
+  </div>
+  {% endfor %}
+  {% endif %}
+
+  <script src="{{ katex_base_uri }}/katex.min.js"></script>
+  <script src="{{ katex_base_uri }}/contrib/auto-render.min.js"></script>
+  <script>
+    if (window.renderMathInElement) {
+      renderMathInElement(document.body, {
+        delimiters: [
+          { left: "$$", right: "$$", display: true },
+          { left: "$", right: "$", display: false }
+        ],
+        throwOnError: false
+      });
+    }
+  </script>
+</body>
+</html>

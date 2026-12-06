@@ -1,0 +1,11 @@
+[Desktop Entry]
+Name=LearnEasy
+Name[zh_CN]=LearnEasy 智慧学习
+Comment=LearnEasy v2 AI Learning & Exam Studio
+Comment[zh_CN]=LearnEasy v2 个人与家庭 AI 智能学习系统
+Exec=/usr/bin/learneasy
+Icon=learneasy
+Terminal=false
+Type=Application
+Categories=Education;Office;
+StartupNotify=true

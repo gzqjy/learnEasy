@@ -1,61 +1,50 @@
-"""LearnEasy FastAPI 应用工厂、生命周期管理、CORS 与前端静态产物 SPA 托管入口。"""
+"""LearnEasy v2 FastAPI 应用入口（五大模块 API + 局域网移动 H5 + 静态产物托管）。"""
 
 from __future__ import annotations
 
 import os
+import sys
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
 
 import uvicorn
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.api import (
     AppContainer,
-    bank_router,
+    breakthrough_router,
     exams_router,
     knowledge_router,
-    register_exception_handlers,
+    mistakes_router,
+    photo_router,
     settings_router,
     tasks_router,
     textbooks_router,
 )
-from app.config import install_secret_masking_handlers
+from app.core.secrets import install_secret_masking_handlers
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
-_CACHED_DEFAULT_APP: FastAPI | None = None
+_CACHED_APP: FastAPI | None = None
 
 
-def _resolve_frontend_dist_dir() -> Path | None:
-    """定位已构建的 frontend/dist 静态资源目录（支持 LEARNEASY_FRONTEND_DIST 覆写）。"""
+def _resolve_frontend_dist() -> Path | None:
     env_dir = os.environ.get("LEARNEASY_FRONTEND_DIST", "").strip()
-    candidate = Path(env_dir).expanduser() if env_dir else (_REPO_ROOT / "frontend" / "dist")
-    if candidate.is_dir() and (candidate / "index.html").is_file():
-        return candidate.resolve()
+    candidates: list[Path] = []
+    if env_dir:
+        candidates.append(Path(env_dir).expanduser())
+    meipass = getattr(sys, "_MEIPASS", None)
+    if meipass:
+        candidates.append(Path(meipass) / "frontend" / "dist")
+    candidates.append(_REPO_ROOT / "frontend" / "dist")
+    for cand in candidates:
+        if cand.is_dir() and (cand / "index.html").is_file():
+            return cand.resolve()
     return None
-
-
-def _parse_cors_origins_from_env() -> list[str]:
-    """仅从 LEARNEASY_CORS_ORIGINS 环境变量读取允许的跨域来源，绝不在源码硬编码。"""
-    raw = os.environ.get("LEARNEASY_CORS_ORIGINS", "").strip()
-    if not raw:
-        return []
-    return [origin.strip() for origin in raw.split(",") if origin.strip()]
-
-
-def _mount_frontend_spa(app: FastAPI, dist_dir: Path) -> None:
-    """配置前端构建产物目录与 /assets 静态文件挂载（SPA 回退交由 404 异常处理器精准控制）。"""
-    app.state.frontend_dist_dir = dist_dir
-    assets_dir = dist_dir / "assets"
-    if assets_dir.is_dir():
-        app.mount(
-            "/assets",
-            StaticFiles(directory=str(assets_dir)),
-            name="frontend-assets",
-        )
 
 
 def create_app(
@@ -64,91 +53,95 @@ def create_app(
     container: AppContainer | None = None,
     frontend_dist_dir: Path | str | None = None,
 ) -> FastAPI:
-    """创建并装配完整 LearnEasy FastAPI 应用实例。"""
-    active_container = (
-        container
-        if container is not None
-        else AppContainer.from_config(config_path=config_path)
-    )
+    active_container = container if container is not None else AppContainer.from_config(config_path=config_path)
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
-        install_secret_masking_handlers(active_container.secrets_store)
-        active_container.db.run_migrations()
-        active_container.task_manager.recover_interrupted_tasks()
-        active_container.register_all_task_handlers()
+        install_secret_masking_handlers(active_container.config_loader.secrets_store)
+        active_container.startup()
+        active_container.pipeline.start_daily_zxx_checker()
+        active_container.auto_heal.start()
         try:
             yield
         finally:
-            await active_container.zxx_browser_login.shutdown()
-            await active_container.task_manager.shutdown()
+            await active_container.auto_heal.shutdown()
+            await active_container.pipeline.shutdown()
 
     app = FastAPI(
-        title="LearnEasy 天津全学段教材知识点梳理与智能组卷系统",
-        version="0.1.0",
-        description="提供教材获取解析、六大板块知识点精编、智能组卷审校、三格式导出及实时任务进度推送接口。",
+        title="LearnEasy v2 — 个人与家庭 AI 智能学习系统",
+        version="2.0.0",
+        description="知识点梳理、难点提高、四类智能组卷与双模式答案二维码、拍照讲解、FSRS 错题掌握闭环。",
         lifespan=lifespan,
     )
     app.state.container = active_container
 
-    cors_origins = _parse_cors_origins_from_env()
-    if cors_origins:
-        app.add_middleware(
-            CORSMiddleware,
-            allow_origins=cors_origins,
-            allow_credentials=True,
-            allow_methods=["*"],
-            allow_headers=["*"],
-        )
-
-    register_exception_handlers(app)
+    cors_raw = os.environ.get("LEARNEASY_CORS_ORIGINS", "*").strip()
+    origins = [o.strip() for o in cors_raw.split(",") if o.strip()] if cors_raw else ["*"]
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=origins,
+        allow_credentials=False if origins == ["*"] else True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
 
     @app.get("/api/health", tags=["system"])
-    async def health_check() -> dict[str, Any]:
-        """服务存活健康检查接口。"""
-        return {"status": "ok"}
+    async def health() -> dict[str, Any]:
+        return {"status": "ok", "version": "2.0.0"}
 
     app.include_router(settings_router)
     app.include_router(textbooks_router)
     app.include_router(knowledge_router)
+    app.include_router(breakthrough_router)
     app.include_router(exams_router)
-    app.include_router(bank_router)
+    app.include_router(mistakes_router)
+    app.include_router(photo_router)
     app.include_router(tasks_router)
 
-    resolved_dist: Path | None = None
-    if frontend_dist_dir is not None:
-        cand = Path(frontend_dist_dir).expanduser()
-        if cand.is_dir() and (cand / "index.html").is_file():
-            resolved_dist = cand.resolve()
-    else:
-        resolved_dist = _resolve_frontend_dist_dir()
+    # 挂载本地上传图片（拍题照片与试卷配图）
+    uploads_dir = active_container.config_loader.resolve_path(active_container.config_loader.load().paths.uploads_dir)
+    uploads_dir.mkdir(parents=True, exist_ok=True)
+    app.mount("/uploads", StaticFiles(directory=str(uploads_dir)), name="uploads")
 
-    if resolved_dist is not None:
-        _mount_frontend_spa(app, resolved_dist)
+    # 挂载前端 SPA 产物与 /assets
+    dist_dir = (
+        Path(frontend_dist_dir).expanduser().resolve()
+        if frontend_dist_dir is not None and (Path(frontend_dist_dir) / "index.html").is_file()
+        else _resolve_frontend_dist()
+    )
+    app.state.frontend_dist_dir = dist_dir
+    if dist_dir is not None:
+        assets_dir = dist_dir / "assets"
+        if assets_dir.is_dir():
+            app.mount("/assets", StaticFiles(directory=str(assets_dir)), name="frontend-assets")
+
+    @app.exception_handler(404)
+    async def spa_fallback_handler(request: Request, exc: Any) -> Any:
+        path = request.url.path
+        if path.startswith("/api/") or path.startswith("/uploads/"):
+            detail = getattr(exc, "detail", "Not Found")
+            return JSONResponse(status_code=404, content={"detail": detail})
+        if dist_dir is not None and (dist_dir / "index.html").is_file():
+            return FileResponse(str(dist_dir / "index.html"))
+        return JSONResponse(status_code=404, content={"detail": "Frontend not built"})
 
     return app
 
 
 def __getattr__(name: str) -> Any:
-    """按需懒创建模块级 ASGI app 实例，避免测试导入 create_app 时触发额外初始化。"""
-    global _CACHED_DEFAULT_APP
+    global _CACHED_APP
     if name == "app":
-        if _CACHED_DEFAULT_APP is None:
-            _CACHED_DEFAULT_APP = create_app()
-        return _CACHED_DEFAULT_APP
+        if _CACHED_APP is None:
+            _CACHED_APP = create_app()
+        return _CACHED_APP
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
 def run() -> None:
-    """按 ConfigLoader 配置中的 host 与 port 启动本地 Uvicorn 服务。"""
     container = AppContainer.from_config()
     settings = container.config_loader.load()
     application = create_app(container=container)
-    uvicorn.run(
-        application,
-        host=settings.server.host,
-        port=settings.server.port,
-    )
+    uvicorn.run(application, host=settings.server.host, port=settings.server.port)
 
 
 if __name__ == "__main__":

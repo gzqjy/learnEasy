@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+set -euo pipefail
+REPO_DIR="/home/gongzhq/works/learnEasy"
+cd "$REPO_DIR"
+export PYTHONPATH="${REPO_DIR}/backend"
+exec "${REPO_DIR}/.venv/bin/python" -m app.mcp_server

@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <title>{{ title }}</title>
+  <link rel="stylesheet" href="{{ katex_base_uri }}/katex.min.css" />
+  <style>{{ print_css | safe }}</style>
+</head>
+<body>
+  <div class="doc-header">
+    <div class="doc-title-block">
+      <h1 class="doc-title">{{ title }} {% if is_answer %}（答案与解析卷）{% endif %}</h1>
+      <div class="doc-meta">满分：{{ total_score }} 分 &nbsp;|&nbsp; 建议用时：{{ duration_minutes }} 分钟</div>
+      {% if not is_answer %}
+      <div class="student-info-bar">姓名：______________ &nbsp;&nbsp; 日期：______________ &nbsp;&nbsp; 得分：________</div>
+      {% endif %}
+    </div>
+
+    {% if not is_answer and qr %}
+    <div class="qr-strip">
+      {% if qr.mode in ('lan_web', 'both') and qr.lan_qr_svg %}
+      <div class="qr-box">
+        {{ qr.lan_qr_svg | safe }}
+        <div class="qr-label">手机扫码看详解<br/>并一键标错入库</div>
+      </div>
+      {% endif %}
+      {% if qr.mode in ('offline_text', 'both') and qr.offline_qr_svg %}
+      <div class="qr-box">
+        {{ qr.offline_qr_svg | safe }}
+        <div class="qr-label">离线简明答案码<br/>(无网直接扫码)</div>
+      </div>
+      {% endif %}
+    </div>
+    {% endif %}
+  </div>
+
+  {% for sec in sections %}
+  <div class="section-heading">{{ sec.title }}</div>
+  {% for q in sec.questions %}
+  <div class="question-item">
+    <div class="q-stem">
+      <span class="q-no">{{ q.question_no }}.</span>
+      <span class="q-score">（{{ q.score }}分）</span>
+      {{ q.stem_html | safe }}
+    </div>
+    {% if q.svg_content %}
+    <div class="q-figure">{{ q.svg_content | safe }}</div>
+    {% endif %}
+    {% if q.image_uri %}
+    <div class="q-figure"><img src="{{ q.image_uri }}" alt="配图" /></div>
+    {% endif %}
+    {% if q.options_html %}
+    <div class="q-options">
+      {% for opt in q.options_html %}
+      <div>{{ opt | safe }}</div>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    {% if is_answer %}
+    <div class="answer-box">
+      <div><strong>【参考答案】</strong>{{ q.answer_html | safe }} <span class="badge" style="margin-left:8px;">{{ q.knowledge_point }}</span></div>
+      <div><strong>【解析】</strong>{{ q.analysis_html | safe }}</div>
+    </div>
+    {% elif q.blank_lines > 0 %}
+    <div class="blank-space">
+      {% for _ in range(q.blank_lines) %}
+      <div class="blank-line"></div>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </div>
+  {% endfor %}
+  {% endfor %}
+
+  <script src="{{ katex_base_uri }}/katex.min.js"></script>
+  <script src="{{ katex_base_uri }}/contrib/auto-render.min.js"></script>
+  <script>
+    if (window.renderMathInElement) {
+      renderMathInElement(document.body, {
+        delimiters: [
+          { left: "$$", right: "$$", display: true },
+          { left: "$", right: "$", display: false }
+        ],
+        throwOnError: false
+      });
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+{
+  "name": "learneasy",
+  "displayName": "LearnEasy",
+  "description": "LearnEasy v2 个人与家庭 AI 智能学习系统（知识点梳理、难点提高、四类智能组卷、错题 FSRS 掌握算法与拍照讲解），原生支持桌面端与手机端 Antigravity App Remote 打开交互页面。",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "打开 LearnEasy 学习工作台",
+    "打开 LearnEasy 错题本复习今日到期错题",
+    "打开 LearnEasy 智能组卷"
+  ]
+}

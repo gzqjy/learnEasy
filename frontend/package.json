@@ -6,13 +6,16 @@
   "scripts": {
     "dev": "vite",
     "build": "vue-tsc --noEmit && vite build",
+    "build:mcp": "vite build --config vite.config.mcp.ts",
     "preview": "vite preview",
     "test": "vitest"
   },
   "dependencies": {
+    "@modelcontextprotocol/ext-apps": "^2.0.4",
     "katex": "^0.16.21",
     "mermaid": "^11.4.1",
     "pinia": "^2.3.0",
+    "vite-plugin-singlefile": "^2.3.4",
     "vue": "^3.5.13",
     "vue-router": "^4.5.0"
   },

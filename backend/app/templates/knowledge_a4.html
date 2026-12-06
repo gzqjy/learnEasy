@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <title>{{ title }}</title>
+  <link rel="stylesheet" href="{{ katex_base_uri }}/katex.min.css" />
+  <style>{{ print_css | safe }}</style>
+</head>
+<body>
+  <div class="doc-header">
+    <div class="doc-title-block">
+      <h1 class="doc-title">{{ title }}</h1>
+      <div class="doc-meta">LearnEasy 知识点梳理讲义 {% if book_title %}· {{ book_title }}{% endif %}</div>
+    </div>
+  </div>
+
+  {% if summary_html %}
+  <div class="card">
+    <div class="card-title">学习目标与单元总览</div>
+    <div>{{ summary_html | safe }}</div>
+  </div>
+  {% endif %}
+
+  {% if concepts %}
+  <div class="section-heading">一、核心知识清单</div>
+  {% for c in concepts %}
+  <div class="card">
+    <div class="card-title"><span class="badge">{{ loop.index }}</span>{{ c.title }}</div>
+    <div>{{ c.detail_html | safe }}</div>
+    {% if c.svg_content %}<div class="q-figure">{{ c.svg_content | safe }}</div>{% endif %}
+  </div>
+  {% endfor %}
+  {% endif %}
+
+  {% if formulas %}
+  <div class="section-heading">二、核心公式与定理</div>
+  {% for f in formulas %}
+  <div class="card">
+    <div class="card-title">{{ f.name }}</div>
+    <div>{{ f.formula_html | safe }}</div>
+    {% if f.usage_html %}<div style="color:#475569;font-size:9.5pt;">{{ f.usage_html | safe }}</div>{% endif %}
+  </div>
+  {% endfor %}
+  {% endif %}
+
+  {% if mindmap_tree %}
+  <div class="section-heading">三、知识脉络结构</div>
+  <div class="card">
+    <ul class="tree-list">
+      {% for node in mindmap_tree recursive %}
+      <li>
+        <strong>{{ node.label }}</strong>
+        {% if node.children %}<ul class="tree-list">{{ loop(node.children) }}</ul>{% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+  </div>
+  {% endif %}
+
+  {% if pitfalls %}
+  <div class="section-heading">四、易混淆概念辨析</div>
+  {% for p in pitfalls %}
+  <div class="card">
+    <div class="card-title">{{ p.title }}</div>
+    <div class="pitfall-grid">
+      <div class="pitfall-wrong"><strong>常见误区：</strong>{{ p.wrong_html | safe }}</div>
+      <div class="pitfall-right"><strong>正确辨析：</strong>{{ p.right_html | safe }}</div>
+    </div>
+  </div>
+  {% endfor %}
+  {% endif %}
+
+  {% if examples %}
+  <div class="section-heading">五、教材典型例题精讲</div>
+  {% for e in examples %}
+  <div class="card">
+    <div class="card-title">{{ e.title }}</div>
+    <div><strong>【题目】</strong>{{ e.problem_html | safe }}</div>
+    {% if e.svg_content %}<div class="q-figure">{{ e.svg_content | safe }}</div>{% endif %}
+    <div class="answer-box">
+      <div><strong>【规范解答】</strong>{{ e.solution_html | safe }}</div>
+      {% if e.takeaway_html %}<div style="margin-top:4px;"><strong>【方法提炼】</strong>{{ e.takeaway_html | safe }}</div>{% endif %}
+    </div>
+  </div>
+  {% endfor %}
+  {% endif %}
+
+  <script src="{{ katex_base_uri }}/katex.min.js"></script>
+  <script src="{{ katex_base_uri }}/contrib/auto-render.min.js"></script>
+  <script>
+    if (window.renderMathInElement) {
+      renderMathInElement(document.body, {
+        delimiters: [
+          { left: "$$", right: "$$", display: true },
+          { left: "$", right: "$", display: false }
+        ],
+        throwOnError: false
+      });
+    }
+  </script>
+</body>
+</html>

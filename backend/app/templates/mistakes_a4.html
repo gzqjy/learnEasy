@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <title>{{ title }}</title>
+  <link rel="stylesheet" href="{{ katex_base_uri }}/katex.min.css" />
+  <style>{{ print_css | safe }}</style>
+</head>
+<body>
+  <div class="doc-header">
+    <div class="doc-title-block">
+      <h1 class="doc-title">{{ title }}</h1>
+      <div class="doc-meta">LearnEasy 错题巩固重做卷 &nbsp;|&nbsp; 共 {{ items | length }} 题</div>
+      {% if not include_answers %}
+      <div class="student-info-bar">姓名：______________ &nbsp;&nbsp; 重做日期：______________ &nbsp;&nbsp; 过关题数：____ / {{ items | length }}</div>
+      {% endif %}
+    </div>
+    {% if not include_answers and offline_qr_svg %}
+    <div class="qr-strip">
+      <div class="qr-box">
+        {{ offline_qr_svg | safe }}
+        <div class="qr-label">扫码核对答案<br/>(离线可用)</div>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+
+  {% for it in items %}
+  <div class="question-item card">
+    <div class="q-stem">
+      <span class="q-no">{{ it.idx }}.</span>
+      <span class="badge">{{ it.knowledge_point }}</span>
+      <span class="q-score">原错因：{{ it.error_reason }}</span>
+      <div>{{ it.stem_html | safe }}</div>
+    </div>
+    {% if it.svg_content %}<div class="q-figure">{{ it.svg_content | safe }}</div>{% endif %}
+    {% if it.image_uri %}<div class="q-figure"><img src="{{ it.image_uri }}" alt="错题原图" /></div>{% endif %}
+    {% if it.options_html %}
+    <div class="q-options">
+      {% for opt in it.options_html %}<div>{{ opt | safe }}</div>{% endfor %}
+    </div>
+    {% endif %}
+    {% if include_answers %}
+    <div class="answer-box">
+      <div><strong>【参考答案】</strong>{{ it.answer_html | safe }}</div>
+      <div><strong>【解析】</strong>{{ it.analysis_html | safe }}</div>
+    </div>
+    {% else %}
+    <div class="blank-space">
+      <div class="blank-line"></div>
+      <div class="blank-line"></div>
+      <div class="blank-line"></div>
+      <div class="blank-line"></div>
+    </div>
+    {% endif %}
+  </div>
+  {% endfor %}
+
+  <script src="{{ katex_base_uri }}/katex.min.js"></script>
+  <script src="{{ katex_base_uri }}/contrib/auto-render.min.js"></script>
+  <script>
+    if (window.renderMathInElement) {
+      renderMathInElement(document.body, {
+        delimiters: [
+          { left: "$$", right: "$$", display: true },
+          { left: "$", right: "$", display: false }
+        ],
+        throwOnError: false
+      });
+    }
+  </script>
+</body>
+</html>

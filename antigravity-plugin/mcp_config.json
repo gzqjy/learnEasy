@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "app": {
+      "command": "bash",
+      "args": ["${PLUGIN_ROOT}/bin/learneasy-mcp"]
+    }
+  }
+}

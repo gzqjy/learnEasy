@@ -1,0 +1,354 @@
+name: Build & Release (macOS / Windows / Linux / Android)
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: '构建版本号（留空默认 2.0.0）'
+        required: false
+        default: '2.0.0'
+
+permissions:
+  contents: write
+
+jobs:
+  resolve-version:
+    name: Resolve Release Version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.ver.outputs.version }}
+    steps:
+      - id: ver
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            VER="${GITHUB_REF#refs/tags/v}"
+          else
+            VER="${{ github.event.inputs.version || '2.0.0' }}"
+          fi
+          echo "version=${VER}" >> "$GITHUB_OUTPUT"
+
+  build-frontend:
+    name: Build Shared Frontend Dist
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - working-directory: frontend
+        run: |
+          npm ci
+          npx vitest run
+          npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: frontend-dist
+          path: frontend/dist
+          retention-days: 1
+
+  build-macos:
+    name: Build macOS (${{ matrix.label }})
+    needs: [resolve-version, build-frontend]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-14
+            arch: arm64
+            label: AppleSilicon
+          - runner: macos-15-intel
+            arch: x64
+            label: Intel
+    runs-on: ${{ matrix.runner }}
+    env:
+      APP_VERSION: ${{ needs.resolve-version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: frontend-dist
+          path: frontend/dist
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - name: Install Python & Desktop packaging dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ./backend -r desktop/requirements-desktop.txt
+      - name: Generate macOS .icns icon & PyInstaller .app bundle
+        run: |
+          python desktop/generate_icons.py
+          pyinstaller --noconfirm desktop/learneasy.spec
+      - name: Package .dmg and .zip
+        run: |
+          mkdir -p dist-release dmg-stage
+          cp -R dist/LearnEasy.app dmg-stage/LearnEasy.app
+          ln -s /Applications dmg-stage/Applications
+          hdiutil create -volname "LearnEasy ${APP_VERSION}" -srcfolder dmg-stage -ov -format UDZO \
+            "dist-release/LearnEasy-macOS-${{ matrix.arch }}-${APP_VERSION}.dmg"
+          ditto -c -k --keepParent dist/LearnEasy.app \
+            "dist-release/LearnEasy-macOS-${{ matrix.arch }}-${APP_VERSION}.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-${{ matrix.arch }}-release
+          path: dist-release/*
+
+  build-windows:
+    name: Build Windows (x64)
+    needs: [resolve-version, build-frontend]
+    runs-on: windows-latest
+    env:
+      APP_VERSION: ${{ needs.resolve-version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: frontend-dist
+          path: frontend/dist
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - name: Install Python & Desktop packaging dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ./backend -r desktop/requirements-desktop.txt
+      - name: Generate Windows .ico icon & PyInstaller bundle
+        run: |
+          python desktop/generate_icons.py
+          pyinstaller --noconfirm desktop/learneasy.spec
+      - name: Package Portable ZIP and Setup EXE
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist-release | Out-Null
+          Compress-Archive -Path "dist/LearnEasy/*" -DestinationPath "dist-release/LearnEasy-Windows-x64-Portable-$env:APP_VERSION.zip" -Force
+          $iscc = Get-Command iscc -ErrorAction SilentlyContinue
+          if (-not $iscc -and (Test-Path "C:\Program Files (x86)\Inno Setup 6\ISCC.exe")) {
+            $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          }
+          if ($iscc) {
+            & $iscc "/DAppVersion=$env:APP_VERSION" "desktop/windows_installer.iss"
+          } else {
+            Write-Host "Inno Setup not found; portable ZIP is ready."
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-x64-release
+          path: dist-release/*
+
+  build-linux-amd64:
+    name: Build Linux (amd64)
+    needs: [resolve-version, build-frontend]
+    runs-on: ubuntu-latest
+    env:
+      APP_VERSION: ${{ needs.resolve-version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: frontend-dist
+          path: frontend/dist
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - name: Install Python & Desktop packaging dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ./backend -r desktop/requirements-desktop.txt
+      - name: Generate icon & PyInstaller bundle
+        run: |
+          python desktop/generate_icons.py
+          pyinstaller --noconfirm desktop/learneasy.spec
+      - name: Build Linux amd64 .tar.gz and .deb
+        run: bash desktop/linux/build_linux_pkg.sh amd64 amd64 frozen "${APP_VERSION}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-amd64-release
+          path: dist-release/*
+
+  build-linux-arm64:
+    name: Build Linux (arm64)
+    needs: [resolve-version, build-frontend]
+    runs-on: ubuntu-latest
+    env:
+      APP_VERSION: ${{ needs.resolve-version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: frontend-dist
+          path: frontend/dist
+      - uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm64
+      - name: Build arm64 PyInstaller bundle inside linux/arm64 container
+        run: |
+          docker run --rm --platform linux/arm64 \
+            -v "${PWD}:/workspace" -w /workspace \
+            -e APP_VERSION="${APP_VERSION}" \
+            python:3.12-slim bash -c '
+              set -euo pipefail
+              apt-get update && apt-get install -y --no-install-recommends binutils dpkg
+              pip install --no-cache-dir -e ./backend pyinstaller pillow
+              python desktop/generate_icons.py
+              pyinstaller --noconfirm desktop/learneasy.spec
+              bash desktop/linux/build_linux_pkg.sh arm64 arm64 frozen "${APP_VERSION}"
+            '
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-arm64-release
+          path: dist-release/*
+
+  build-linux-loongson:
+    name: Build Linux (${{ matrix.arch_label }} PyInstaller)
+    needs: [resolve-version, build-frontend]
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch_label: mips64el
+            deb_arch: mips64el
+            docker_platform: linux/mips64le
+            docker_image: debian:bookworm-slim
+          - arch_label: loongarch64
+            deb_arch: loong64
+            docker_platform: linux/loong64
+            docker_image: ghcr.io/loong64/debian:trixie-slim
+    runs-on: ubuntu-latest
+    env:
+      APP_VERSION: ${{ needs.resolve-version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: frontend-dist
+          path: frontend/dist
+      - uses: docker/setup-qemu-action@v3
+        with:
+          platforms: all
+      - name: Build PyInstaller frozen bundle inside ${{ matrix.docker_platform }} container (auto fallback to portable)
+        run: |
+          set -e
+          chmod +x desktop/linux/build_frozen_in_container.sh desktop/linux/build_linux_pkg.sh
+          if docker run --rm --platform "${{ matrix.docker_platform }}" \
+            -v "${PWD}:/workspace" -w /workspace \
+            "${{ matrix.docker_image }}" \
+            bash desktop/linux/build_frozen_in_container.sh "${{ matrix.arch_label }}" "${{ matrix.deb_arch }}" "${APP_VERSION}"; then
+            echo "✅ PyInstaller frozen package succeeded for ${{ matrix.arch_label }}"
+          else
+            echo "::warning::QEMU PyInstaller frozen build failed for ${{ matrix.arch_label }}, falling back to portable .deb/.tar.gz"
+            python3 -m pip install --quiet pillow
+            python3 desktop/generate_icons.py
+            mkdir -p build-pure-wheels
+            python3 -m pip download --only-binary=:all: --no-deps --dest build-pure-wheels \
+              fastapi starlette anyio sniffio idna h11 click typing-extensions \
+              annotated-types httpx httpcore certifi socksio \
+              jinja2 python-multipart segno uvicorn || true
+            bash desktop/linux/build_linux_pkg.sh "${{ matrix.arch_label }}" "${{ matrix.deb_arch }}" portable "${APP_VERSION}"
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-${{ matrix.arch_label }}-release
+          path: dist-release/*
+
+  build-android:
+    name: Build Android APK (Phone & Tablet)
+    needs: [resolve-version, build-frontend]
+    runs-on: ubuntu-latest
+    env:
+      APP_VERSION: ${{ needs.resolve-version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: frontend-dist
+          path: frontend/dist
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Generate App Icon PNG
+        run: |
+          pip install pillow
+          python desktop/generate_icons.py
+      - name: Prepare Capacitor Android Project
+        working-directory: mobile
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' && '/tmp/learneasy-release.keystore' || '' }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" ]; then
+            echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 --decode > /tmp/learneasy-release.keystore
+          fi
+          npm install
+          npx cap add android
+          node scripts/patch_android.mjs
+          npx cap sync android
+      - name: Assemble Android APK
+        working-directory: mobile/android
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' && '/tmp/learneasy-release.keystore' || '' }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          mkdir -p ../../dist-release
+          if [ -n "$ANDROID_KEYSTORE_PATH" ]; then
+            ./gradlew assembleRelease
+            cp app/build/outputs/apk/release/app-release.apk "../../dist-release/LearnEasy-Android-${APP_VERSION}.apk"
+          else
+            ./gradlew assembleDebug
+            cp app/build/outputs/apk/debug/app-debug.apk "../../dist-release/LearnEasy-Android-${APP_VERSION}.apk"
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-apk-release
+          path: dist-release/*
+
+  publish-release:
+    name: Publish GitHub Release
+    needs: [resolve-version, build-macos, build-windows, build-linux-amd64, build-linux-arm64, build-linux-loongson, build-android]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-artifacts
+          merge-multiple: true
+      - name: Generate SHA256 checksums
+        working-directory: release-artifacts
+        run: sha256sum * > SHA256SUMS.txt
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: LearnEasy v${{ needs.resolve-version.outputs.version }}
+          draft: false
+          prerelease: false
+          generate_release_notes: true
+          body: |
+            ## LearnEasy v${{ needs.resolve-version.outputs.version }} 多平台客户端
+
+            ### 下载与使用说明
+            - **macOS (Apple Silicon M1/M2/M3/M4)**：`LearnEasy-macOS-arm64-*.dmg`（或 `.zip`）。首次打开如提示「无法验证开发者」，请右键点击应用 → 打开，或在「系统设置 → 隐私与安全性」中点击「仍要打开」。
+            - **macOS (Intel)**：`LearnEasy-macOS-x64-*.dmg`（或 `.zip`）。
+            - **Windows (x64)**：`LearnEasy-Windows-x64-Setup-*.exe` 安装包，或免安装绿色版 `LearnEasy-Windows-x64-Portable-*.zip`。
+            - **Linux (amd64 / arm64 / mips64el / loongarch64)**：全架构均优先采用 PyInstaller 独立可执行一体包，提供 `.deb` 安装包与 `.tar.gz` 绿色包（`amd64`、`arm64`、`mips64el`、`loongarch64` 全覆盖，可直接 `sudo dpkg -i` 安装或解压执行 `./install.sh`）。
+            - **Android (手机与平板)**：`LearnEasy-Android-*.apk`。安装后输入电脑/Mac 端 LearnEasy 右上角「📱 手机端」显示的局域网地址即可实时同步教材、试卷、错题与拍照讲解。
+          files: release-artifacts/*

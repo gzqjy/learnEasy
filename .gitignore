@@ -21,6 +21,20 @@ __pycache__/
 # 前端依赖与构建产物
 frontend/node_modules/
 frontend/dist/
+frontend/dist-mcp/
+
+# 跨平台客户端打包临时目录与自动生成产物
+dist/
+dist-release/
+build/
+build-linux-*/
+build-pure-wheels/
+dmg-stage/
+desktop/assets/*.png
+desktop/assets/*.ico
+desktop/assets/*.icns
+mobile/node_modules/
+mobile/android/
 
 # 日志与临时文件
 *.log

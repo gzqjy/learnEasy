@@ -1,0 +1,12 @@
+{
+  "appId": "com.learneasy.app",
+  "appName": "LearnEasy",
+  "webDir": "../frontend/dist",
+  "server": {
+    "androidScheme": "http",
+    "cleartext": true
+  },
+  "android": {
+    "allowMixedContent": true
+  }
+}

@@ -1,121 +1,45 @@
-# LearnEasy 运行时默认配置文件（严禁在此文件提交真实 API Key 或个人 Cookie 凭据）
-# 配置优先级：环境变量 (LEARNEASY_*) > Web 持久化层 (SQLite / 0600 secrets.json) > 本文件 > 基础安全回退值
+# LearnEasy v2 默认运行时配置（严禁在此文件提交真实 API Key 或个人 Cookie 凭据）
+# 敏感凭据统一持久化在 0600 权限的 ./data/secrets.json 或通过 LEARNEASY_* 环境变量注入
 
 server:
-  host: "127.0.0.1"
+  # 默认监听 0.0.0.0 以支持同一局域网手机扫码查看答案与拍照直传
+  host: "0.0.0.0"
   port: 8765
+  # 可选：自定义公网/内网穿透访问前缀（例如 https://study.example.com），留空则自动探测局域网 IP
+  public_base_url: ""
 
 paths:
   data_dir: "./data"
-  db_path: "./data/learneasy.db"
+  db_path: "./data/learneasy_v2.db"
   secrets_path: "./data/secrets.json"
-  tianjin_config_dir: "./configs/tianjin"
-  local_import_dir: "./data/local_imports"
-  export_dir: "./data/exports"
+  uploads_dir: "./data/uploads"
+  exports_dir: "./data/exports"
+  katex_dir: "./backend/app/infra/katex"
 
 tools:
-  # 支持设置为 "auto" 自动从系统 PATH 探测，或指定绝对可执行文件路径
-  pandoc_bin: "auto"
   chrome_bin: "auto"
+  chrome_timeout_seconds: 45
+
+qr:
+  # 默认试卷二维码模式: lan_web（局域网手机解析与标错同步页） | offline_text（离线纯文本简明答案） | both（双码并行）
+  default_mode: "lan_web"
+
+parser:
+  toc_scan_pages: 12
+  render_dpi: 115
+  min_text_chars_per_page: 80
+  max_image_coverage_ratio: 0.55
+  sufficient_text_chars_override: 180
 
 zxx_platform:
-  # 国家中小学智慧教育平台公开教材目录与资源模板配置（全部端点可配置，绝不硬编码在源码中）
   version_url: "https://s-file-1.ykt.cbern.com.cn/zxx/ndrs/resources/tch_material/version/data_version.json"
   catalog_base_url: "https://s-file-1.ykt.cbern.com.cn/zxx/ndrs/resources/tch_material/part"
   detail_url_template: "https://s-file-1.ykt.cbern.com.cn/zxx/ndrv2/resources/tch_material/details/{content_id}.json"
-  # 留空时默认先经现行 ndrv2 公开详情接口精准解析 ti_items 中的真实 PDF 地址（兼容带时间戳文件名）
   pdf_url_template: ""
   preview_url_template: "https://basic.smartedu.cn/tchMaterial/detail?contentType=assets_document&contentId={content_id}&catalogType=tchMaterial&subCatalog=tchMaterial"
-  # 本机可见 Chrome 一键官方登录引导页与持久化会话目录（零硬编码，用户本人操作登录并完成任何风控校验）
   login_url: "https://basic.smartedu.cn/tchMaterial"
   browser_profile_dir: "./data/zxx_browser_profile"
   browser_login_timeout_seconds: 180.0
   browser_login_poll_interval_seconds: 1.5
   timeout_seconds: 30.0
   user_agent: "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
-
-parser:
-  # 无书签扫描版 PDF 缩略图初筛页数上限
-  toc_scan_pages: 12
-  # 渲染给视觉大模型识别的图像 DPI
-  render_dpi: 180
-  # 判定为可信纯文本页的最少有效字符阈值
-  min_text_chars_per_page: 80
-  # 单页图像面积占比超过该阈值时转交视觉解析
-  max_image_coverage_ratio: 0.55
-  # 扫描页图像解析提供方：vlm（视觉大模型）| ocr（本地离线 OCR 插件）
-  provider: "vlm"
-  # 本地离线 OCR 插件配置（MinerU / PaddleOCR / 通用 HTTP 适配器）
-  ocr:
-    engine_type: "generic"
-    endpoint_url: ""
-    timeout_seconds: 60.0
-    # 敏感凭据仅建议通过环境变量或 Web 凭据接口写入 0600 secrets.json，配置文件留空
-    api_token: ""
-
-llm:
-  # 默认槽位：当视觉/命题/验算子角色未单独覆盖对应字段时自动回退使用 default
-  default:
-    base_url: ""
-    api_key: ""
-    model: ""
-    timeout_seconds: 60.0
-    max_retries: 3
-    temperature: 0.2
-    max_concurrency: 2
-  # 视觉解析专用槽位（留空字段自动回退到 default）
-  vision:
-    base_url: ""
-    api_key: ""
-    model: ""
-    timeout_seconds: null
-    max_retries: null
-    temperature: null
-    max_concurrency: null
-  # 知识点整理与智能命题槽位（留空字段自动回退到 default）
-  generation:
-    base_url: ""
-    api_key: ""
-    model: ""
-    timeout_seconds: null
-    max_retries: null
-    temperature: null
-    max_concurrency: null
-  # 理科与防超纲独立二次验算槽位（留空字段自动回退到 default）
-  verification:
-    base_url: ""
-    api_key: ""
-    model: ""
-    timeout_seconds: null
-    max_retries: null
-    temperature: null
-    max_concurrency: null
-
-export:
-  # 学生空白卷各主观题型预留作答空行数
-  blank_lines_short_answer: 6
-  blank_lines_essay: 14
-  # 无头 Chrome 打印 PDF 超时秒数
-  chrome_timeout_seconds: 45
-  # 本地离线 KaTeX 静态资源目录（零外网 CDN 依赖）
-  katex_asset_dir: "./backend/app/exporter/static/katex"
-  # Word 原生样式参考模板路径
-  reference_docx_path: "./data/templates/reference.docx"
-
-diagram:
-  # 教材 PDF 原页框选裁剪输出 DPI
-  crop_dpi: 220
-  # 受限沙箱 Matplotlib 精准绘图配置
-  plot:
-    timeout_seconds: 15.0
-    max_memory_mb: 512
-    dpi: 180
-    font_families:
-      - "Noto Sans CJK SC"
-      - "WenQuanYi Zen Hei"
-      - "AR PL UMing CN"
-      - "DejaVu Sans"
-
-bank:
-  # 天津真题单批最大导入题目数量上限
-  max_import_batch: 200
