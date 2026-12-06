@@ -68,12 +68,13 @@ class LearnEasyMcpServer:
         html_path: Path | str | None = None,
         live_backend_url: str | None = None,
     ) -> None:
-        self._container = AppContainer.from_config(config_path=config_path)
-        self._container.startup()
-        self._fastapi_app = create_app(container=self._container)
+        self._config_path = config_path
         self._html_path_override = Path(html_path).resolve() if html_path else None
-        self._transport = httpx.ASGITransport(app=self._fastapi_app)
-        # 若显式传入测试用 config_path/html_path，默认隔离在进程内 ASGI；生产 MCP 优先透传实时本地 127.0.0.1:8765 后端，避免常驻子进程代码陈旧
+        self._container: AppContainer | None = None
+        self._fastapi_app: Any | None = None
+        self._transport: httpx.ASGITransport | None = None
+        # 若显式传入测试用 config_path/html_path，默认隔离在进程内 ASGI；生产 MCP 优先透传实时本地 127.0.0.1:8765 后端，
+        # 且惰性初始化进程内回退容器，避免 MCP 插件启动/重启时调用 startup() 误把 8765 正在执行的任务标为 interrupted
         if live_backend_url is not None:
             self._live_backend_url = live_backend_url.strip().rstrip("/")
         elif config_path is not None or html_path is not None:
@@ -81,6 +82,17 @@ class LearnEasyMcpServer:
         else:
             env_url = os.environ.get("LEARNEASY_MCP_LIVE_BACKEND_URL", "http://127.0.0.1:8765").strip()
             self._live_backend_url = env_url.rstrip("/")
+
+        if not self._live_backend_url:
+            self._ensure_fallback_transport()
+
+    def _ensure_fallback_transport(self) -> httpx.ASGITransport:
+        if self._transport is None:
+            self._container = AppContainer.from_config(config_path=self._config_path)
+            self._container.startup()
+            self._fastapi_app = create_app(container=self._container)
+            self._transport = httpx.ASGITransport(app=self._fastapi_app)
+        return self._transport
 
     def _read_app_html(self) -> str:
         path = self._html_path_override or _resolve_mcp_html_path()
@@ -108,7 +120,7 @@ class LearnEasyMcpServer:
                     "properties": {
                         "tab": {
                             "type": "string",
-                            "enum": ["knowledge", "breakthrough", "exams", "mistakes", "settings"],
+                            "enum": ["knowledge", "breakthrough", "exams", "mistakes", "settings", "tasks"],
                             "description": "可选默认展示的模块页签",
                         }
                     },
@@ -190,8 +202,9 @@ class LearnEasyMcpServer:
                 resp = None
 
         if resp is None:
+            transport = self._ensure_fallback_transport()
             async with httpx.AsyncClient(
-                transport=self._transport,
+                transport=transport,
                 base_url="http://learneasy.local",
                 timeout=360.0,
             ) as client:
@@ -299,7 +312,7 @@ class LearnEasyMcpServer:
 
                 if tool_name == "open_learneasy":
                     tab = str(tool_args.get("tab") or "knowledge")
-                    if tab not in ("knowledge", "breakthrough", "exams", "mistakes", "settings"):
+                    if tab not in ("knowledge", "breakthrough", "exams", "mistakes", "settings", "tasks"):
                         tab = "knowledge"
                     return {
                         "jsonrpc": "2.0",
@@ -359,10 +372,11 @@ class LearnEasyMcpServer:
                     continue
                 response = await self.handle_message(msg)
                 if response is not None:
-                    sys.stdout.write(json.dumps(response, ensure_ascii=False) + "\n")
+                    sys.stdout.write(json.dumps(response, ensure_ascii=False, separators=(",", ":")) + "\n")
                     sys.stdout.flush()
         finally:
-            await self._container.pipeline.shutdown()
+            if self._container is not None:
+                await self._container.pipeline.shutdown()
 
 
 def main() -> None:

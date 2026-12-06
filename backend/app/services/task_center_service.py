@@ -1061,6 +1061,50 @@ class TaskCenterService:
                 elif run["entity_type"] in ("knowledge_guide", "breakthrough_guide"):
                     guide_fig_by_key.setdefault((run["entity_type"], run["entity_id"]), []).append(run)
 
+        def _slim_figure_run(run: dict[str, Any], *, is_history: bool = False) -> dict[str, Any]:
+            rep = run.get("report") if isinstance(run.get("report"), dict) else {}
+            if is_history and rep:
+                items = rep.get("items") if isinstance(rep.get("items"), list) else []
+                non_passed = [
+                    {
+                        "id": it.get("id"),
+                        "index": it.get("index"),
+                        "label": it.get("label"),
+                        "status": it.get("status"),
+                        "issues": str(it.get("issues") or "")[:160],
+                        "changed": bool(it.get("changed")),
+                    }
+                    for it in items
+                    if isinstance(it, dict) and it.get("status") != "passed"
+                ][:5]
+                rep = {k: v for k, v in rep.items() if k != "items"}
+                if non_passed:
+                    rep["items"] = non_passed
+            out = {
+                "id": run["id"],
+                "status": run.get("status", ""),
+                "trigger_reason": run.get("trigger_reason", ""),
+                "summary": run.get("summary", ""),
+                "error_message": run.get("error_message", ""),
+                "created_at": run.get("created_at"),
+                "finished_at": run.get("finished_at"),
+            }
+            if rep:
+                out["report"] = rep
+            return out
+
+        def _slim_pipeline_history_job(job: dict[str, Any]) -> dict[str, Any]:
+            copy = {k: v for k, v in job.items() if k != "unit_statuses"}
+            units = job.get("unit_statuses") if isinstance(job.get("unit_statuses"), list) else []
+            if job.get("status") in ("failed", "partial_failed", "interrupted") and units:
+                copy["unit_statuses"] = [u for u in units if isinstance(u, dict) and u.get("status") != "done"][:20]
+            else:
+                copy["unit_statuses"] = []
+            return copy
+
+        fig_hist_limit = min(limit_per_entity, 2)
+        pipe_hist_limit = min(limit_per_entity, 5)
+
         # 将知识点/难点插图修复归入各自所属教材 textbook_id 下（每章去重，优先当前学生，按章节排序）
         book_figure_best: dict[tuple[str, str, str], tuple[int, str, dict[str, Any]]] = {}
         for (etype, gid), rlist in guide_fig_by_key.items():
@@ -1073,7 +1117,7 @@ class TaskCenterService:
             ch_id = str(g_obj.get("chapter_id") or gid)
             ch = chapters_map.get(ch_id) or {}
             latest = rlist[0]
-            history = rlist[1 : 1 + limit_per_entity]
+            history = [_slim_figure_run(h, is_history=True) for h in rlist[1 : 1 + fig_hist_limit]]
             rep = latest.get("report") if isinstance(latest.get("report"), dict) else {}
             actual_svg = _count_guide_svgs(etype, g_obj)
             checked_cnt = int(rep["checked_count"]) if isinstance(rep.get("checked_count"), int) and rep.get("checked_count") is not None else actual_svg
@@ -1092,7 +1136,7 @@ class TaskCenterService:
                 "checked_count": actual_svg if actual_svg > 0 else checked_cnt,
                 "remaining_issue_count": rem,
                 "has_report_issues": has_issues,
-                "latest": latest,
+                "latest": _slim_figure_run(latest, is_history=False),
                 "history": history,
                 "history_count": max(0, len(rlist) - 1),
             }
@@ -1122,7 +1166,7 @@ class TaskCenterService:
         for tb_id in all_book_ids:
             jlist = jobs_by_tb.get(tb_id) or []
             latest = jlist[0] if jlist else None
-            history = jlist[1 : 1 + limit_per_entity] if len(jlist) > 1 else []
+            history = [_slim_pipeline_history_job(h) for h in jlist[1 : 1 + pipe_hist_limit]] if len(jlist) > 1 else []
             bk = books.get(tb_id) or {}
             bk_title = bk.get("title") or (latest.get("textbook_title") if latest else "") or tb_id
             bk_grade = normalize_grade(bk.get("grade")) or normalize_grade(bk_title)
@@ -1178,9 +1222,9 @@ class TaskCenterService:
             gen_list = exam_gen_by_eid.get(eid) or []
             fig_list = exam_fig_by_eid.get(eid) or []
             latest_gen = gen_list[0] if gen_list else None
-            gen_hist = gen_list[1 : 1 + limit_per_entity] if len(gen_list) > 1 else []
+            gen_hist = gen_list[1 : 1 + pipe_hist_limit] if len(gen_list) > 1 else []
             latest_fig = fig_list[0] if fig_list else None
-            fig_hist = fig_list[1 : 1 + limit_per_entity] if len(fig_list) > 1 else []
+            fig_hist = [_slim_figure_run(h, is_history=True) for h in fig_list[1 : 1 + fig_hist_limit]] if len(fig_list) > 1 else []
 
             ex = exams_map.get(eid)
             ref_run = latest_gen or latest_fig or {}

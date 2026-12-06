@@ -7,19 +7,19 @@
           <div class="muted">集中管理免费/付费 AI 引擎、教材书架、多学生档案以及局域网手机扫码设置</div>
         </div>
         <div class="tab-bar">
-          <button type="button" class="btn btn-sm" :class="{ 'btn-primary': tab === 'ai' }" @click="tab = 'ai'">
+          <button type="button" class="btn btn-sm" :class="{ 'btn-primary': tab === 'ai' }" @click="switchTab('ai')">
             🤖 AI 引擎（默认免费 + Gemini/付费）
           </button>
-          <button type="button" class="btn btn-sm" :class="{ 'btn-primary': tab === 'books' }" @click="tab = 'books'">
+          <button type="button" class="btn btn-sm" :class="{ 'btn-primary': tab === 'books' }" @click="switchTab('books')">
             📚 教材书架（{{ app.visibleTextbooks.length }}<span v-if="app.visibleTextbooks.length !== app.textbooks.length">/{{ app.textbooks.length }}</span>）
           </button>
-          <button type="button" class="btn btn-sm" :class="{ 'btn-primary': tab === 'students' }" @click="tab = 'students'">
+          <button type="button" class="btn btn-sm" :class="{ 'btn-primary': tab === 'students' }" @click="switchTab('students')">
             👨‍👩‍👧 学生档案（{{ app.students.length }}）
           </button>
-          <button type="button" class="btn btn-sm" :class="{ 'btn-primary': tab === 'network' }" @click="tab = 'network'">
+          <button type="button" class="btn btn-sm" :class="{ 'btn-primary': tab === 'network' }" @click="switchTab('network')">
             📱 局域网与二维码
           </button>
-          <button type="button" class="btn btn-sm" :class="{ 'btn-primary': tab === 'tasks' }" @click="tab = 'tasks'">
+          <button type="button" class="btn btn-sm" :class="{ 'btn-primary': tab === 'tasks' }" @click="switchTab('tasks')">
             📋 后台任务<span v-if="app.activePipelineCount > 0" class="badge badge-warn" style="margin-left:4px;">{{ app.activePipelineCount }}</span>
           </button>
         </div>
@@ -896,15 +896,23 @@
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { api, downloadPdfGet, isMcpAppMode } from '@/api/client';
 import { useAppStore } from '@/stores/app';
 import TaskCenterPanel from '@/components/TaskCenterPanel.vue';
 
 const route = useRoute();
+const router = useRouter();
 const app = useAppStore();
 const isMcp = isMcpAppMode();
 const tab = ref<'ai' | 'books' | 'students' | 'network' | 'tasks'>('ai');
+
+function switchTab(next: 'ai' | 'books' | 'students' | 'network' | 'tasks') {
+  tab.value = next;
+  if (route.query.tab !== next) {
+    void router.replace({ path: '/settings', query: { ...route.query, tab: next } });
+  }
+}
 const aiState = ref<any | null>(null);
 const aiUsage = ref<any | null>(null);
 const netState = ref<any | null>(null);

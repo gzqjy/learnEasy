@@ -130,7 +130,7 @@ export const useAppStore = defineStore('app', () => {
 
   async function refreshPipelineOverview() {
     try {
-      const ov = await api.listPipelineJobs({ student_id: activeStudentId.value || undefined, limit: 60 });
+      const ov = await api.listPipelineJobs({ student_id: activeStudentId.value || undefined, limit: 12 });
       autoPipelineEnabled.value = Boolean(ov.auto_pipeline_enabled);
       if (typeof ov.concurrency === 'number' && ov.concurrency >= 1) {
         pipelineConcurrency.value = ov.concurrency;

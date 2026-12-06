@@ -90,3 +90,26 @@ paths:
     )
     assert denied["result"]["isError"] is True
     assert denied["result"]["structuredContent"]["status"] == 403
+
+    # 6. tasks/overview 与 open_learneasy(tab="tasks") 正常响应
+    tasks_res = await server.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 8,
+            "method": "tools/call",
+            "params": {"name": "learneasy_api", "arguments": {"method": "GET", "path": "/api/tasks/overview"}},
+        }
+    )
+    assert tasks_res["result"]["isError"] is False
+    assert "bookshelf_groups" in tasks_res["result"]["structuredContent"]["data"]
+    assert "exam_groups" in tasks_res["result"]["structuredContent"]["data"]
+
+    open_tasks = await server.handle_message(
+        {"jsonrpc": "2.0", "id": 9, "method": "tools/call", "params": {"name": "open_learneasy", "arguments": {"tab": "tasks"}}}
+    )
+    assert open_tasks["result"]["structuredContent"]["tab"] == "tasks"
+
+    # 7. 配置 live_backend_url 时不急切初始化本地容器（避免启动时误打断 8765 活跃任务）
+    proxy_srv = LearnEasyMcpServer(config_path=cfg_file, html_path=html_file, live_backend_url="http://127.0.0.1:18765")
+    assert proxy_srv._container is None
+    assert proxy_srv._transport is None

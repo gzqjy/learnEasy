@@ -225,6 +225,10 @@ async function saveAndConnectServer() {
 
 if (isMcp) {
   setMcpTabListener((tab) => {
+    if (tab === 'tasks') {
+      void router.push({ path: '/settings', query: { tab: 'tasks' } });
+      return;
+    }
     const valid = ['knowledge', 'breakthrough', 'exams', 'mistakes', 'settings'];
     if (valid.includes(tab)) {
       void router.push(`/${tab}`);

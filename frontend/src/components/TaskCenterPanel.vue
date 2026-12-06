@@ -594,7 +594,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { api } from '@/api/client';
+import { api, isMcpAppMode } from '@/api/client';
 import { useAppStore } from '@/stores/app';
 import FigureAuditReport from '@/components/FigureAuditReport.vue';
 
@@ -645,17 +645,32 @@ function applyOverview(ov: any) {
   examGroups.value = ov.exam_groups || [];
 }
 
+let loadSeq = 0;
+
+function formatLoadError(e: any): string {
+  const raw = String(e?.message || e || '加载失败');
+  if (isMcpAppMode() && /(404|not found|任务不存在|overview)/i.test(raw)) {
+    return `后台任务接口未就绪（${raw}）。当前 Antigravity 中的 LearnEasy MCP 服务进程仍为旧版本，请在「MCP Servers / 插件管理」中重启或重新加载 LearnEasy 插件后再点「🔄 刷新」。`;
+  }
+  return raw;
+}
+
 async function loadOverview() {
+  const seq = ++loadSeq;
   loading.value = true;
   errorMsg.value = '';
   try {
     const ov = await api.getTasksOverview(app.activeStudentId || undefined);
+    if (seq !== loadSeq) return;
     applyOverview(ov);
     await app.refreshPipelineOverview();
   } catch (e: any) {
-    errorMsg.value = e.message;
+    if (seq !== loadSeq) return;
+    errorMsg.value = formatLoadError(e);
   } finally {
-    loading.value = false;
+    if (seq === loadSeq) {
+      loading.value = false;
+    }
   }
 }
 
@@ -941,6 +956,13 @@ onMounted(async () => {
     activeDim.value = 'exams';
   } else if (qDim === 'books') {
     activeDim.value = 'books';
+  }
+  if (!app.bootstrapped && !app.activeStudentId) {
+    try {
+      await app.refreshAll();
+    } catch {
+      // ignore; loadOverview will surface the connection error
+    }
   }
   await loadOverview();
   pollTimer = window.setInterval(() => {
