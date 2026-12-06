@@ -10,6 +10,7 @@ from fastapi import Request
 from app.ai.service import AIService
 from app.core.config import ConfigLoader
 from app.core.database import DatabaseManager
+from app.infra.ollama_manager import OllamaProcessManager
 from app.infra.zxx_browser_login import ZxxBrowserLoginManager
 from app.infra.zxx_client import ZxxCatalogClient
 from app.services import (
@@ -74,7 +75,14 @@ class AppContainer:
         )
         self.tasks.bind_auto_heal(self.auto_heal)
         self.photo = PhotoService(self.config_loader, self.db, self.ai, self.mistakes)
-        self.offline = OfflineModelService(self.config_loader, self.db, self.ai)
+        data_dir = config_loader.resolve_path(initial_cfg.paths.data_dir)
+        self.ollama_manager = OllamaProcessManager(data_dir)
+        self.offline = OfflineModelService(
+            self.config_loader,
+            self.db,
+            self.ai,
+            ollama_manager=self.ollama_manager,
+        )
         self.exporter = ExportService(self.config_loader)
 
     @classmethod

@@ -11,7 +11,22 @@ import {
 export { isMcpAppMode, isNativeAppMode };
 
 const SERVER_URL_KEY = 'le_v2_server_url';
+const LAN_SERVER_URL_KEY = 'le_v2_lan_server_url';
+export const LOCAL_TERMUX_SERVER_URL = 'http://127.0.0.1:8765';
 let cachedServerUrl: string | null = null;
+
+export function isLocalTermuxServerUrl(raw?: string | null): boolean {
+  const s = normalizeServerUrl(raw).toLowerCase();
+  return s.startsWith('http://127.0.0.1:') || s.startsWith('http://localhost:');
+}
+
+export function getLastLanServerUrl(): string {
+  try {
+    return normalizeServerUrl(window.localStorage.getItem(LAN_SERVER_URL_KEY));
+  } catch {
+    return '';
+  }
+}
 
 export function normalizeServerUrl(raw?: string | null): string {
   let s = String(raw || '').trim();
@@ -46,8 +61,14 @@ export function setServerBaseUrl(raw: string): string {
   const clean = normalizeServerUrl(raw);
   cachedServerUrl = clean;
   try {
-    if (clean) window.localStorage.setItem(SERVER_URL_KEY, clean);
-    else window.localStorage.removeItem(SERVER_URL_KEY);
+    if (clean) {
+      window.localStorage.setItem(SERVER_URL_KEY, clean);
+      if (!isLocalTermuxServerUrl(clean)) {
+        window.localStorage.setItem(LAN_SERVER_URL_KEY, clean);
+      }
+    } else {
+      window.localStorage.removeItem(SERVER_URL_KEY);
+    }
   } catch {
     // ignore storage errors
   }
@@ -68,11 +89,14 @@ export async function resolveMediaUrl(url: string): Promise<string> {
   return resolveApiUrl(url);
 }
 
-export async function testServerConnection(rawUrl: string): Promise<{ ok: boolean; version?: string; error?: string }> {
+export async function testServerConnection(
+  rawUrl: string,
+  timeoutMs = 5000
+): Promise<{ ok: boolean; version?: string; error?: string }> {
   const base = normalizeServerUrl(rawUrl);
   if (!base) return { ok: false, error: '请输入服务器地址（如 http://192.168.1.10:8765）' };
   const ctrl = new AbortController();
-  const timer = window.setTimeout(() => ctrl.abort(), 5000);
+  const timer = window.setTimeout(() => ctrl.abort(), timeoutMs);
   try {
     const resp = await fetch(`${base}/api/health`, { signal: ctrl.signal });
     if (!resp.ok) return { ok: false, error: `服务器响应异常（HTTP ${resp.status}）` };

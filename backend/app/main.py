@@ -61,11 +61,14 @@ def create_app(
         active_container.startup()
         active_container.pipeline.start_daily_zxx_checker()
         active_container.auto_heal.start()
+        # 启动时按当前所选 AI 模型自动对齐本机 Ollama（选了 ollama_local 才启动，否则不启动）
+        await active_container.offline.reconcile_ollama_lifecycle()
         try:
             yield
         finally:
             await active_container.auto_heal.shutdown()
             await active_container.pipeline.shutdown()
+            await active_container.ollama_manager.shutdown()
 
     app = FastAPI(
         title="LearnEasy v2 — 个人与家庭 AI 智能学习系统",

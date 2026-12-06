@@ -30,8 +30,8 @@
           >
             {{ app.activePipelineCount > 0 ? `⚡ 后台 ${app.activePipelineCount}` : '📋 任务' }}
           </RouterLink>
-          <button v-if="isNative" type="button" class="btn btn-sm" title="配置家庭电脑/Mac 服务器地址" @click="openServerModal">
-            🌐 服务器
+          <button v-if="isNative" type="button" class="btn btn-sm" title="切换本机单机离线或家庭局域网服务器" @click="openServerModal">
+            {{ isLocalServer ? '📱 本机离线' : '🌐 服务器' }}
           </button>
           <button v-if="!isMcp && !isNative" type="button" class="btn btn-sm desktop-only" @click="togglePhoneQr">
             📱 手机端
@@ -136,21 +136,29 @@
       @close="app.closeTextbookPreview()"
     />
 
-    <!-- 安卓 / 平板客户端服务器连接设置弹窗 -->
+    <!-- 安卓 / 平板客户端服务器连接设置弹窗（支持方案 B 本机 Termux 离线与家庭局域网一键切换） -->
     <div v-if="serverModalOpen" class="srv-backdrop no-print" @click.self="closeServerModalIfConfigured">
       <div class="card srv-modal">
         <div class="card-header" style="margin-bottom:8px;">
-          <h3 class="card-title">🌐 连接家庭 LearnEasy 服务器</h3>
+          <h3 class="card-title">🌐 选择 LearnEasy 服务模式</h3>
           <button v-if="currentServerUrl" type="button" class="btn btn-sm" @click="serverModalOpen = false">关闭</button>
         </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+          <button type="button" class="btn btn-sm" :class="{ 'btn-primary': isLocalTermuxServerUrl(serverInput) }" :disabled="testingServer" @click="connectLocalTermux">
+            📱 本机单机离线 (127.0.0.1:8765)
+          </button>
+          <button type="button" class="btn btn-sm" :class="{ 'btn-primary': !isLocalTermuxServerUrl(serverInput) }" :disabled="testingServer" @click="fillLanServerPreset">
+            🏠 家庭电脑局域网
+          </button>
+        </div>
         <p class="muted" style="margin:0 0 10px;">
-          请输入电脑 / Mac 端 LearnEasy 的局域网地址（例如 <code>http://192.168.1.10:8765</code>，可在电脑端右上角「📱 手机端」查看），手机与平板即可实时同步全部教材、错题与试卷。
+          出门无网可在 Termux 运行 <code>learneasy-start</code> 并选「本机单机离线」；在家可填电脑局域网地址（如 <code>http://192.168.1.10:8765</code>）。
         </p>
         <input
           v-model="serverInput"
           class="input"
           type="url"
-          placeholder="http://192.168.x.x:8765"
+          placeholder="http://127.0.0.1:8765 或 http://192.168.x.x:8765"
           @keyup.enter="saveAndConnectServer"
         />
         <div v-if="serverErr" class="alert alert-error" style="margin-top:8px;margin-bottom:0;">{{ serverErr }}</div>
@@ -169,9 +177,12 @@ import { computed, onMounted, ref } from 'vue';
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router';
 import {
   api,
+  getLastLanServerUrl,
   getServerBaseUrl,
+  isLocalTermuxServerUrl,
   isMcpAppMode,
   isNativeAppMode,
+  LOCAL_TERMUX_SERVER_URL,
   setServerBaseUrl,
   testServerConnection,
 } from '@/api/client';
@@ -191,15 +202,26 @@ const isSettingsRoute = computed(() => route.path === '/settings' || route.name 
 const showPhoneQr = ref(false);
 const homeQr = ref<{ home_url: string; home_qr_svg: string } | null>(null);
 const currentServerUrl = ref(getServerBaseUrl());
+const isLocalServer = computed(() => isLocalTermuxServerUrl(currentServerUrl.value));
 const serverModalOpen = ref(false);
-const serverInput = ref(currentServerUrl.value || 'http://192.168.1.10:8765');
+const serverInput = ref(currentServerUrl.value || getLastLanServerUrl() || 'http://192.168.1.10:8765');
 const serverErr = ref('');
 const testingServer = ref(false);
 
 function openServerModal() {
-  serverInput.value = currentServerUrl.value || 'http://192.168.1.10:8765';
+  serverInput.value = currentServerUrl.value || getLastLanServerUrl() || 'http://192.168.1.10:8765';
   serverErr.value = '';
   serverModalOpen.value = true;
+}
+
+function fillLanServerPreset() {
+  serverInput.value = getLastLanServerUrl() || 'http://192.168.1.10:8765';
+  serverErr.value = '';
+}
+
+async function connectLocalTermux() {
+  serverInput.value = LOCAL_TERMUX_SERVER_URL;
+  await saveAndConnectServer();
 }
 
 function closeServerModalIfConfigured() {
@@ -246,8 +268,14 @@ onMounted(async () => {
       }
     }
     if (isNative && !currentServerUrl.value) {
-      serverModalOpen.value = true;
-      return;
+      // 方案 B：优先静默探测本机 Termux 单机服务（127.0.0.1:8765），就绪即自动直连
+      const localProbe = await testServerConnection(LOCAL_TERMUX_SERVER_URL, 1500);
+      if (localProbe.ok) {
+        currentServerUrl.value = setServerBaseUrl(LOCAL_TERMUX_SERVER_URL);
+      } else {
+        serverModalOpen.value = true;
+        return;
+      }
     }
     try {
       await app.refreshAll();

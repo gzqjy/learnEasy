@@ -33,6 +33,7 @@ from app.ai.service import AIService
 from app.core.config import ConfigLoader
 from app.core.database import DatabaseManager
 from app.infra.offline_ocr import get_offline_ocr_info
+from app.infra.ollama_manager import OllamaProcessManager, is_ollama_selected
 from app.infra.parametric_diagrams import SUPPORTED_DIAGRAM_TYPES
 from app.services.textbook_service import compact_chapter_md, normalize_grade
 
@@ -80,10 +81,27 @@ def _detect_training_hardware() -> dict[str, Any]:
 
 
 class OfflineModelService:
-    def __init__(self, config_loader: ConfigLoader, db: DatabaseManager, ai: AIService) -> None:
+    def __init__(
+        self,
+        config_loader: ConfigLoader,
+        db: DatabaseManager,
+        ai: AIService,
+        *,
+        ollama_manager: OllamaProcessManager | None = None,
+    ) -> None:
         self._config_loader = config_loader
         self._db = db
         self._ai = ai
+        if ollama_manager is None:
+            data_dir = config_loader.resolve_path(config_loader.load().paths.data_dir)
+            self._ollama_manager = OllamaProcessManager(data_dir)
+        else:
+            self._ollama_manager = ollama_manager
+
+    async def reconcile_ollama_lifecycle(self, ai_state: dict[str, Any] | None = None) -> dict[str, Any]:
+        """根据当前 AI 路由配置自动对齐 Ollama 启停状态：选用即开启，未选即关闭。"""
+        state = ai_state if ai_state is not None else self._ai.get_config_state()
+        return await self._ollama_manager.reconcile(state)
 
     def _training_root(self) -> Path:
         settings = self._config_loader.load()
@@ -170,6 +188,8 @@ class OfflineModelService:
             and str(ai_state.get("active_vision_provider") or "").lower() == "ollama_local"
             and str(ai_state.get("active_strong_provider") or "ollama_local").lower() == "ollama_local"
         )
+        ollama_selected = is_ollama_selected(ai_state)
+        ollama_lifecycle = self._ollama_manager.get_lifecycle_summary(ai_state)
         last_export = self._db.get_setting(_LAST_EXPORT_KEY) or {}
         if isinstance(last_export, dict) and last_export.get("zip_path"):
             last_export["zip_exists"] = Path(str(last_export["zip_path"])).is_file()
@@ -179,10 +199,12 @@ class OfflineModelService:
             "ollama": {
                 "base_url": ollama_url,
                 "reachable": bool(ollama_probe.get("available")),
+                "selected": ollama_selected,
+                "lifecycle": ollama_lifecycle,
                 "models": ollama_probe.get("models") or [],
-                "text_model": str((ollama_prov or {}).get("text_model") or "qwen2.5:7b"),
-                "vision_model": str((ollama_prov or {}).get("vision_model") or "qwen2.5vl:7b"),
-                "strong_model": str((ollama_prov or {}).get("strong_model") or "qwen2.5:7b"),
+                "text_model": str((ollama_prov or {}).get("text_model") or "qwen2.5:3b"),
+                "vision_model": str((ollama_prov or {}).get("vision_model") or "qwen2.5vl:3b"),
+                "strong_model": str((ollama_prov or {}).get("strong_model") or "qwen2.5:3b"),
             },
             "offline_ocr": get_offline_ocr_info(),
             "parametric_diagrams": {
@@ -218,13 +240,15 @@ class OfflineModelService:
                 )
             ollama_prov = next((p for p in cur.get("providers") or [] if p.get("id") == "ollama_local"), {})
             eff_url = (base_url or str(ollama_prov.get("base_url") or "http://127.0.0.1:11434")).strip()
+            # 选用 Ollama 离线模式前先按需拉起本机服务，再探测已安装模型
+            await self._ollama_manager.ensure_started(eff_url)
             probe = await self._ai.detect_ollama(eff_url)
             installed = list(probe.get("models") or [])
 
             pick_text = (text_model or "").strip() or str(ollama_prov.get("text_model") or "").strip()
             if not pick_text or (installed and pick_text not in installed):
                 pick_text = next((m for m in installed if "learneasy" in m.lower()), "") or (
-                    installed[0] if installed else "qwen2.5:7b"
+                    installed[0] if installed else "qwen2.5:3b"
                 )
             pick_vis = (vision_model or "").strip() or str(ollama_prov.get("vision_model") or "").strip()
             if not pick_vis or (installed and pick_vis not in installed):
@@ -233,7 +257,7 @@ class OfflineModelService:
                     pick_text,
                 )
 
-            self._ai.save_config(
+            saved_state = self._ai.save_config(
                 {
                     "active_text_provider": "ollama_local",
                     "active_vision_provider": "ollama_local",
@@ -251,10 +275,11 @@ class OfflineModelService:
                     ],
                 }
             )
+            await self.reconcile_ollama_lifecycle(saved_state)
         else:
             backup = self._db.get_setting(_CLOUD_BACKUP_KEY)
             if isinstance(backup, dict) and backup.get("active_text_provider"):
-                self._ai.save_config(
+                saved_state = self._ai.save_config(
                     {
                         "active_text_provider": backup.get("active_text_provider"),
                         "active_vision_provider": backup.get("active_vision_provider"),
@@ -263,7 +288,7 @@ class OfflineModelService:
                     }
                 )
             else:
-                self._ai.save_config(
+                saved_state = self._ai.save_config(
                     {
                         "active_text_provider": "gemini_free",
                         "active_vision_provider": "gemini_free",
@@ -271,6 +296,8 @@ class OfflineModelService:
                         "fallback_provider": "zhipu_free",
                     }
                 )
+            # 切回在线云端且未选用 Ollama 时立即自动关闭本机 Ollama 释放内存
+            await self.reconcile_ollama_lifecycle(saved_state)
         return await self.get_offline_status()
 
     # ---------- 教材与本地已核验内容 SFT 语料自动蒸馏 + 微调套件导出 ----------
@@ -722,12 +749,15 @@ print(f"GGUF 导出完成！将 gguf 重命名为 {{MODEL_NAME}}-q4_k_m.gguf 后
 - **Windows / Linux NVIDIA 独显 (8GB+)**：运行 `python train_unsloth_cuda.py`。
 - **无独立显卡**：将 `LearnEasy_Colab_LoRA_Train.ipynb` 与 `data/` 上传至 Google Colab 免费 T4 GPU 运行。
 
-## 三、导入本机 Ollama 彻底断网运行
+## 三、导入本机 Ollama 彻底断网运行（电脑 & 安卓 Termux 通用）
 将导出的 `.gguf` 命名为 `{model_name}-q4_k_m.gguf` 放到本目录，执行：
 ```bash
 ollama create {model_name} -f Modelfile
 ```
-随后在 LearnEasy「离线小模型」中选择 `{model_name}` 即可完全断网导入书本、离线出卷、离线更新插图！
+随后在 LearnEasy「系统设置 → AI 引擎」中选择 `ollama_local`（`{model_name}`）即可自动按需拉起本机 Ollama 彻底断网使用；切回云端模型时将自动关闭 Ollama 释放内存！
+
+- **安卓手机/平板单机离线（方案 B）**：将 `.gguf` 拷入手机 `Download` 目录，在 Termux 中运行：
+  `learneasy-import-gguf /sdcard/Download/{model_name}-q4_k_m.gguf {model_name}`
 """,
             encoding="utf-8",
         )

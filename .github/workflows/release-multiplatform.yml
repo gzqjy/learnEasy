@@ -317,6 +317,8 @@ jobs:
             ./gradlew assembleDebug
             cp app/build/outputs/apk/debug/app-debug.apk "../../dist-release/LearnEasy-Android-${APP_VERSION}.apk"
           fi
+          cp ../termux/install_learneasy_termux.sh "../../dist-release/LearnEasy-Android-Termux-Offline-${APP_VERSION}.sh"
+          cp ../termux/README.md "../../dist-release/LearnEasy-Android-Termux-README.md"
       - uses: actions/upload-artifact@v4
         with:
           name: android-apk-release
@@ -350,5 +352,5 @@ jobs:
             - **macOS (Intel)**：`LearnEasy-macOS-x64-*.dmg`（或 `.zip`）。
             - **Windows (x64)**：`LearnEasy-Windows-x64-Setup-*.exe` 安装包，或免安装绿色版 `LearnEasy-Windows-x64-Portable-*.zip`。
             - **Linux (amd64 / arm64 / mips64el / loongarch64)**：全架构均优先采用 PyInstaller 独立可执行一体包，提供 `.deb` 安装包与 `.tar.gz` 绿色包（`amd64`、`arm64`、`mips64el`、`loongarch64` 全覆盖，可直接 `sudo dpkg -i` 安装或解压执行 `./install.sh`）。
-            - **Android (手机与平板)**：`LearnEasy-Android-*.apk`。安装后输入电脑/Mac 端 LearnEasy 右上角「📱 手机端」显示的局域网地址即可实时同步教材、试卷、错题与拍照讲解。
+            - **Android (手机与平板)**：`LearnEasy-Android-*.apk`。支持两种模式一键切换：在家连电脑局域网同步，或配合附带的 `LearnEasy-Android-Termux-Offline-*.sh`（Termux 方案 B）在手机/平板本机单机纯离线运行（选定 Ollama 自动开启、切回云端自动关闭省内存）。
           files: release-artifacts/*

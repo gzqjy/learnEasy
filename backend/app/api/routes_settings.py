@@ -97,7 +97,16 @@ async def get_settings_overview(c: AppContainer = Depends(get_container)) -> dic
 
 @router.put("/api/settings/ai")
 async def save_ai_settings(payload: dict[str, Any], c: AppContainer = Depends(get_container)) -> dict[str, Any]:
-    return c.ai.save_config(payload)
+    saved = c.ai.save_config(payload)
+    # 按模型路由自动启停本机 Ollama：任一角色选择 ollama_local 即开启，全部切回云端即关闭
+    lifecycle = await c.offline.reconcile_ollama_lifecycle(saved)
+    if lifecycle.get("selected") and lifecycle.get("running"):
+        try:
+            await c.ai.list_provider_models("ollama_local", persist=True)
+            saved = c.ai.get_config_state()
+        except Exception:
+            pass
+    return {**saved, "ollama_lifecycle": lifecycle}
 
 
 @router.get("/api/settings/ai/usage")

@@ -129,8 +129,25 @@
               <span class="badge" :class="offlineStatus.offline_mode_active ? 'badge-success' : 'badge-neutral'">
                 {{ offlineStatus.offline_mode_active ? '100% 离线本地运行中' : '在线云端模式' }}
               </span>
-              <span class="badge" :class="offlineStatus.ollama?.reachable ? 'badge-success' : 'badge-warn'">
-                Ollama {{ offlineStatus.ollama?.reachable ? `在线 (${offlineStatus.ollama.models?.length || 0} 模型)` : '未启动' }}
+              <span
+                class="badge"
+                :class="
+                  offlineStatus.ollama?.reachable
+                    ? 'badge-success'
+                    : !offlineStatus.ollama?.selected && offlineStatus.ollama?.lifecycle?.binary_installed
+                      ? 'badge-neutral'
+                      : 'badge-warn'
+                "
+              >
+                {{
+                  offlineStatus.ollama?.reachable
+                    ? `⚡ Ollama 按需运行中 (${offlineStatus.ollama.models?.length || 0} 模型)`
+                    : !offlineStatus.ollama?.selected && offlineStatus.ollama?.lifecycle?.binary_installed
+                      ? '💤 Ollama 已按需关闭（未选用省内存）'
+                      : offlineStatus.ollama?.lifecycle?.binary_installed === false
+                        ? 'Ollama 未安装'
+                        : 'Ollama 未启动'
+                }}
               </span>
               <span class="badge" :class="offlineStatus.offline_ocr?.available ? 'badge-success' : 'badge-neutral'">
                 离线 OCR：{{ offlineStatus.offline_ocr?.available ? 'RapidOCR 就绪' : '未装' }}
@@ -158,6 +175,7 @@
           </div>
           <div class="muted" style="font-size:12.5px;display:flex;flex-wrap:wrap;gap:12px;">
             <span>📚 可蒸馏样本：约 <strong>{{ offlineStatus.corpus?.estimated_samples || 0 }}</strong> 条（教材 {{ offlineStatus.corpus?.textbooks || 0 }} 本 · 知识点 {{ offlineStatus.corpus?.knowledge_guides || 0 }} · 难点 {{ offlineStatus.corpus?.breakthrough_guides || 0 }} · 试卷 {{ offlineStatus.corpus?.exams || 0 }} · 已核验插图 {{ offlineStatus.corpus?.verified_svgs || 0 }}）</span>
+            <span>⚡ 按需启停：任一角色选择本机 Ollama 自动开启，切回云端自动关闭省内存（支持电脑 &amp; 安卓 Termux 方案 B）。</span>
             <span>💻 {{ offlineStatus.hardware?.recommendation }}</span>
           </div>
         </div>
@@ -1072,15 +1090,26 @@ async function saveAi() {
       enabled: p.enabled,
       api_key: apiKeyInputs[p.id] || undefined,
     }));
-    aiState.value = await api.saveAiSettings({
+    const saved = await api.saveAiSettings({
       active_text_provider: aiState.value.active_text_provider,
       active_vision_provider: aiState.value.active_vision_provider,
       active_strong_provider: aiState.value.active_strong_provider || '',
       fallback_provider: aiState.value.fallback_provider,
       providers: providersPayload,
     });
+    aiState.value = saved;
     Object.keys(apiKeyInputs).forEach((k) => delete apiKeyInputs[k]);
-    toastMsg.value = 'AI 引擎分层配置与本地 0600 密钥已保存！';
+    await loadOfflineStatus();
+    const lc = saved?.ollama_lifecycle;
+    if (lc?.action === 'started') {
+      toastMsg.value = 'AI 配置已保存，检测到选用 Ollama，已自动开启本机服务！';
+    } else if (lc?.action === 'stopped') {
+      toastMsg.value = 'AI 配置已保存，未选用 Ollama，已自动关闭本机服务释放内存！';
+    } else if (lc?.action === 'binary_missing') {
+      toastMsg.value = 'AI 配置已保存（本机尚未安装 Ollama，请先安装后使用本地模型）。';
+    } else {
+      toastMsg.value = 'AI 引擎分层配置与本地 0600 密钥已保存！';
+    }
   } catch (e: any) {
     errorMsg.value = e.message;
   } finally {
@@ -1187,7 +1216,9 @@ async function toggleOfflineMode() {
     const next = !offlineStatus.value.offline_mode_active;
     offlineStatus.value = await api.toggleOfflineMode({ enabled: next });
     await loadOverview();
-    toastMsg.value = next ? '已切换至 100% 离线本地模型模式（零外网调用，参数化插图引擎已激活）。' : '已恢复在线云端 AI 路由配置。';
+    toastMsg.value = next
+      ? '已切换至 100% 离线本地模型模式，并自动开启本机 Ollama。'
+      : '已恢复在线云端 AI 路由配置，并自动关闭本机 Ollama 释放内存。';
   } catch (e: any) {
     errorMsg.value = e.message;
   } finally {
