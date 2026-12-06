@@ -9,11 +9,13 @@ import { viteSingleFile } from 'vite-plugin-singlefile';
  * 2. 移除 K-12 学科几乎不使用的哥特体/花体等冷门字体，确保最终单文件 HTML 严格小于 1 MiB，避免 MCP/Remote 传输超限并秒开。
  */
 const dropKatexFamilies = new Set([
+  'KaTeX_AMS',
   'KaTeX_Fraktur',
   'KaTeX_Script',
   'KaTeX_Typewriter',
   'KaTeX_SansSerif',
   'KaTeX_Caligraphic',
+  'KaTeX_Size2',
   'KaTeX_Size3',
   'KaTeX_Size4',
 ]);

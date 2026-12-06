@@ -146,14 +146,14 @@
               <button type="button" class="btn btn-sm" :disabled="offlineBusy" @click="exportOfflineTraining">
                 {{ offlineBusy ? '蒸馏打包中...' : '🧠 蒸馏教材语料并导出 LoRA 微调包' }}
               </button>
-              <a
+              <button
                 v-if="offlineStatus.last_export?.zip_exists"
-                :href="offlineZipUrl"
-                target="_blank"
+                type="button"
                 class="btn btn-sm btn-success"
+                @click="downloadOfflineZip"
               >
                 ⬇️ 下载微调包 ({{ offlineStatus.last_export.total_samples }} 条样本)
-              </a>
+              </button>
             </div>
           </div>
           <div class="muted" style="font-size:12.5px;display:flex;flex-wrap:wrap;gap:12px;">
@@ -897,7 +897,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
-import { api, isMcpAppMode, resolveApiUrl } from '@/api/client';
+import { api, downloadPdfGet, isMcpAppMode } from '@/api/client';
 import { useAppStore } from '@/stores/app';
 import TaskCenterPanel from '@/components/TaskCenterPanel.vue';
 
@@ -929,7 +929,6 @@ const savingAi = ref(false);
 const ollamaStatus = ref('');
 const offlineStatus = ref<any | null>(null);
 const offlineBusy = ref(false);
-const offlineZipUrl = computed(() => resolveApiUrl('/api/settings/offline/training-zip'));
 
 const errorMsg = ref('');
 const toastMsg = ref('');
@@ -1200,6 +1199,15 @@ async function exportOfflineTraining() {
     errorMsg.value = e.message;
   } finally {
     offlineBusy.value = false;
+  }
+}
+
+async function downloadOfflineZip() {
+  try {
+    const fname = offlineStatus.value?.last_export?.zip_name || 'learneasy_offline_model_kit.zip';
+    await downloadPdfGet('/api/settings/offline/training-zip', fname);
+  } catch (e: any) {
+    errorMsg.value = e.message;
   }
 }
 

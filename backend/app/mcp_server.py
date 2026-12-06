@@ -61,12 +61,26 @@ def _extract_filename_from_disposition(header_val: str) -> str:
 class LearnEasyMcpServer:
     """零第三方依赖的标准 MCP JSON-RPC 2.0 服务端，内嵌 LearnEasy FastAPI ASGI 实例。"""
 
-    def __init__(self, *, config_path: Path | str | None = None, html_path: Path | str | None = None) -> None:
+    def __init__(
+        self,
+        *,
+        config_path: Path | str | None = None,
+        html_path: Path | str | None = None,
+        live_backend_url: str | None = None,
+    ) -> None:
         self._container = AppContainer.from_config(config_path=config_path)
         self._container.startup()
         self._fastapi_app = create_app(container=self._container)
         self._html_path_override = Path(html_path).resolve() if html_path else None
         self._transport = httpx.ASGITransport(app=self._fastapi_app)
+        # 若显式传入测试用 config_path/html_path，默认隔离在进程内 ASGI；生产 MCP 优先透传实时本地 127.0.0.1:8765 后端，避免常驻子进程代码陈旧
+        if live_backend_url is not None:
+            self._live_backend_url = live_backend_url.strip().rstrip("/")
+        elif config_path is not None or html_path is not None:
+            self._live_backend_url = ""
+        else:
+            env_url = os.environ.get("LEARNEASY_MCP_LIVE_BACKEND_URL", "http://127.0.0.1:8765").strip()
+            self._live_backend_url = env_url.rstrip("/")
 
     def _read_app_html(self) -> str:
         path = self._html_path_override or _resolve_mcp_html_path()
@@ -162,8 +176,26 @@ class LearnEasyMcpServer:
         elif args.get("body") is not None:
             req_kwargs["json"] = args["body"]
 
-        async with httpx.AsyncClient(transport=self._transport, base_url="http://learneasy.local", timeout=360.0) as client:
-            resp = await client.request(method, path, **req_kwargs)
+        resp: httpx.Response | None = None
+        if self._live_backend_url:
+            try:
+                live_timeout = httpx.Timeout(360.0, connect=1.5)
+                async with httpx.AsyncClient(
+                    base_url=self._live_backend_url,
+                    timeout=live_timeout,
+                    trust_env=False,
+                ) as live_client:
+                    resp = await live_client.request(method, path, **req_kwargs)
+            except (httpx.ConnectError, httpx.ConnectTimeout):
+                resp = None
+
+        if resp is None:
+            async with httpx.AsyncClient(
+                transport=self._transport,
+                base_url="http://learneasy.local",
+                timeout=360.0,
+            ) as client:
+                resp = await client.request(method, path, **req_kwargs)
 
         ct = (resp.headers.get("content-type") or "").lower()
         want_binary = bool(args.get("expect_binary")) or ct.startswith("application/pdf") or ct.startswith("image/")
