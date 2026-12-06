@@ -58,7 +58,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - runner: macos-14
+          - runner: macos-15
             arch: arm64
             label: AppleSilicon
           - runner: macos-15-intel
@@ -339,11 +339,14 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
+          pattern: '*-release'
           path: release-artifacts
           merge-multiple: true
       - name: Generate SHA256 checksums
         working-directory: release-artifacts
-        run: sha256sum * > SHA256SUMS.txt
+        run: |
+          find . -maxdepth 1 -type f ! -name 'SHA256SUMS.txt' -printf '%P\n' | sort | xargs sha256sum > SHA256SUMS.txt
+          ls -lh
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
