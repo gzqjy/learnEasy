@@ -74,6 +74,10 @@ def main() -> None:
 
     base = draw_icon_png(1024)
     base.save(png_path, format="PNG")
+    # iOS AppIcon 不允许透明通道，平铺主题色背景输出不透明 RGB PNG
+    ios_bg = Image.new("RGB", base.size, (79, 70, 229))
+    ios_bg.paste(base, mask=base.split()[3])
+    ios_bg.save(OUT_DIR / "icon-ios.png", format="PNG")
     base.save(ico_path, format="ICO", sizes=[(16, 16), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
 
     if platform.system().lower() == "darwin" and shutil.which("iconutil"):

@@ -4,9 +4,14 @@
   "webDir": "../frontend/dist",
   "server": {
     "androidScheme": "http",
+    "iosScheme": "capacitor",
     "cleartext": true
   },
   "android": {
     "allowMixedContent": true
+  },
+  "ios": {
+    "contentInset": "automatic",
+    "allowsLinkPreview": false
   }
 }

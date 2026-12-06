@@ -324,9 +324,76 @@ jobs:
           name: android-apk-release
           path: dist-release/*
 
+  build-ios:
+    name: Build iOS IPA (iPhone & iPad)
+    needs: [resolve-version, build-frontend]
+    runs-on: macos-15
+    env:
+      APP_VERSION: ${{ needs.resolve-version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: frontend-dist
+          path: frontend/dist
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Generate App Icon PNG (opaque RGB for iOS)
+        run: |
+          pip install pillow
+          python desktop/generate_icons.py
+      - name: Prepare Capacitor iOS Project
+        working-directory: mobile
+        run: |
+          npm install
+          npx cap add ios
+          node scripts/patch_ios.mjs
+          npx cap sync ios
+      - name: Build Unsigned iOS Device IPA
+        working-directory: mobile/ios/App
+        run: |
+          set -euo pipefail
+          if [ -d "App.xcworkspace" ]; then
+            xcodebuild -workspace App.xcworkspace \
+              -scheme App \
+              -configuration Release \
+              -sdk iphoneos \
+              -derivedDataPath build \
+              CODE_SIGNING_ALLOWED=NO \
+              CODE_SIGNING_REQUIRED=NO \
+              CODE_SIGN_IDENTITY="" \
+              AD_HOC_CODE_SIGNING_ALLOWED=YES \
+              build
+          else
+            xcodebuild -project App.xcodeproj \
+              -scheme App \
+              -configuration Release \
+              -sdk iphoneos \
+              -derivedDataPath build \
+              CODE_SIGNING_ALLOWED=NO \
+              CODE_SIGNING_REQUIRED=NO \
+              CODE_SIGN_IDENTITY="" \
+              AD_HOC_CODE_SIGNING_ALLOWED=YES \
+              build
+          fi
+          APP_PATH="build/Build/Products/Release-iphoneos/App.app"
+          test -d "${APP_PATH}"
+          mkdir -p Payload ../../../dist-release
+          cp -R "${APP_PATH}" Payload/App.app
+          zip -qry "../../../dist-release/LearnEasy-iOS-${APP_VERSION}-unsigned.ipa" Payload
+          ls -lh "../../../dist-release/LearnEasy-iOS-${APP_VERSION}-unsigned.ipa"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios-ipa-release
+          path: dist-release/*
+
   publish-release:
     name: Publish GitHub Release
-    needs: [resolve-version, build-macos, build-windows, build-linux-amd64, build-linux-arm64, build-linux-loongson, build-android]
+    needs: [resolve-version, build-macos, build-windows, build-linux-amd64, build-linux-arm64, build-linux-loongson, build-android, build-ios]
     if: >-
       always() &&
       startsWith(github.ref, 'refs/tags/v') &&
@@ -334,7 +401,8 @@ jobs:
        needs.build-windows.result == 'success' ||
        needs.build-linux-amd64.result == 'success' ||
        needs.build-linux-arm64.result == 'success' ||
-       needs.build-android.result == 'success')
+       needs.build-android.result == 'success' ||
+       needs.build-ios.result == 'success')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -363,4 +431,5 @@ jobs:
             - **Windows (x64)**：`LearnEasy-Windows-x64-Setup-*.exe` 安装包，或免安装绿色版 `LearnEasy-Windows-x64-Portable-*.zip`。
             - **Linux (amd64 / arm64 / mips64el / loongarch64)**：全架构均优先采用 PyInstaller 独立可执行一体包，提供 `.deb` 安装包与 `.tar.gz` 绿色包（`amd64`、`arm64`、`mips64el`、`loongarch64` 全覆盖，可直接 `sudo dpkg -i` 安装或解压执行 `./install.sh`）。
             - **Android (手机与平板)**：`LearnEasy-Android-*.apk`。支持两种模式一键切换：在家连电脑局域网同步，或配合附带的 `LearnEasy-Android-Termux-Offline-*.sh`（Termux 方案 B）在手机/平板本机单机纯离线运行（选定 Ollama 自动开启、切回云端自动关闭省内存）。
+            - **iOS (iPhone & iPad)**：`LearnEasy-iOS-*-unsigned.ipa`（未签名通用安装包）。可使用 **AltStore / SideStore / Sideloadly / TrollStore**（或个人免费 Apple ID 重签）安装到 iPhone / iPad，打开后连接电脑/Mac 局域网地址即可同步使用。
           files: release-artifacts/*
