@@ -1,9 +1,10 @@
 # -*- mode: python ; coding: utf-8 -*-
 """LearnEasy v2 跨平台 PyInstaller 打包配置（支持 macOS .app 与 Windows .exe 目录包）。"""
 
+import os
 import sys
 from pathlib import Path
-from PyInstaller.utils.hooks import collect_submodules
+from PyInstaller.utils.hooks import collect_data_files, collect_submodules
 
 ROOT = Path(SPECPATH).resolve().parent
 BACKEND = ROOT / "backend"
@@ -38,9 +39,21 @@ hiddenimports = (
         "pydantic_core",
         "PIL",
         "segno",
-        "webview",
     ]
 )
+
+excludes = ["tkinter", "matplotlib", "scipy", "pandas", "torch", "tensorflow"]
+if sys.platform == "darwin":
+    hiddenimports += collect_submodules("webview") + ["objc", "Foundation", "AppKit", "WebKit"]
+elif sys.platform == "win32":
+    hiddenimports += collect_submodules("webview") + ["clr", "pythonnet"]
+    try:
+        datas += collect_data_files("webview")
+    except Exception:
+        pass
+else:
+    # Linux 独立包不捆绑系统耦合的 GTK/Qt，启动器优先使用 Chromium/Chrome --app 独立窗口或系统浏览器（零报错）
+    excludes.append("webview")
 
 icon_file = None
 if sys.platform == "darwin" and (ASSETS / "icon.icns").is_file():
@@ -59,7 +72,7 @@ a = Analysis(
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
-    excludes=["tkinter", "matplotlib", "scipy", "pandas", "torch", "tensorflow"],
+    excludes=excludes,
     noarchive=False,
 )
 pyz = PYZ(a.pure)
@@ -74,7 +87,7 @@ exe = EXE(
     bootloader_ignore_signals=False,
     strip=False,
     upx=False,
-    console=False,
+    console=sys.platform.startswith("linux"),
     icon=icon_file,
 )
 
@@ -95,7 +108,7 @@ if sys.platform == "darwin":
         icon=icon_file,
         bundle_identifier="com.learneasy.desktop",
         info_plist={
-            "CFBundleShortVersionString": "2.0.0",
+            "CFBundleShortVersionString": os.environ.get("APP_VERSION", "2.0.0"),
             "CFBundleName": "LearnEasy",
             "CFBundleDisplayName": "LearnEasy",
             "NSHighResolutionCapable": True,

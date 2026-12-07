@@ -158,3 +158,32 @@ paths:
     res4 = asyncio.run(c.auto_heal.run_once(force=True, reset_exhausted=False))
     assert res4["books_triggered"] == 0
     assert res4["skipped_exhausted"] >= 1
+
+
+def test_desktop_launcher_skips_pywebview_without_gui_bindings(monkeypatch: pytest.MonkeyPatch) -> None:
+    import importlib.util
+    import sys
+
+    launcher_path = Path(__file__).resolve().parents[2] / "desktop" / "launcher.py"
+    spec = importlib.util.spec_from_file_location("learneasy_desktop_launcher", launcher_path)
+    assert spec is not None and spec.loader is not None
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+
+    # Linux 缺少 gi/qtpy 时必须返回 False，不触发 pywebview GTK/QT 报错栈
+    monkeypatch.setattr(mod.sys, "platform", "linux")
+    monkeypatch.setenv("DISPLAY", ":0")
+    monkeypatch.delenv("LEARNEASY_NO_WEBVIEW", raising=False)
+    monkeypatch.setattr(
+        mod.importlib.util,
+        "find_spec",
+        lambda name: object() if name == "webview" else None,
+    )
+    assert mod._can_use_pywebview() is False
+
+    # 无桌面环境的 Linux 服务器应跳过浏览器拉起
+    monkeypatch.delenv("DISPLAY", raising=False)
+    monkeypatch.delenv("WAYLAND_DISPLAY", raising=False)
+    assert mod._has_desktop_display() is False
+    assert mod._open_fallback_ui("http://127.0.0.1:8765") is False
+    assert sys.platform is not None
