@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -10,7 +11,7 @@ from pydantic import BaseModel, Field
 
 from app.api.container import AppContainer, get_container
 from app.core.network import resolve_mobile_base_url
-from app.infra.chrome_pdf import detect_chrome_binary
+from app.infra.chrome_pdf import detect_chrome_binary, is_electron_print_bridge_available
 from app.infra.qr_generator import generate_qr_svg
 from app.infra.zxx_auth import extract_zxx_credentials
 from app.infra.zxx_browser_login import BrowserLoginError, parse_nd_uc_auth_payload
@@ -65,6 +66,7 @@ async def get_settings_overview(c: AppContainer = Depends(get_container)) -> dic
     settings = c.config_loader.load()
     mobile_base, lan_ip = resolve_mobile_base_url(settings)
     chrome_bin = detect_chrome_binary(settings.tools.chrome_bin)
+    electron_pdf = is_electron_print_bridge_available()
     zxx_creds = extract_zxx_credentials(c.config_loader.secrets_store.load())
 
     return {
@@ -81,8 +83,9 @@ async def get_settings_overview(c: AppContainer = Depends(get_container)) -> dic
             "default_qr_mode": settings.qr.default_mode,
         },
         "tools": {
-            "chrome_available": bool(chrome_bin),
-            "chrome_path": chrome_bin or "",
+            "chrome_available": bool(electron_pdf or chrome_bin),
+            "chrome_path": "electron-builtin" if electron_pdf else (chrome_bin or ""),
+            "pdf_engine": "electron" if electron_pdf else ("chrome" if chrome_bin else "none"),
         },
         "zxx": {
             "has_credentials": bool(
@@ -90,6 +93,14 @@ async def get_settings_overview(c: AppContainer = Depends(get_container)) -> dic
                 or zxx_creds["x_nd_auth"]
                 or (zxx_creds["access_token"] and zxx_creds["mac_key"])
             ),
+            # 仅暴露单向 SHA-256 指纹用于桌面登录窗口跨重启跳过旧过期凭据，绝不泄露明文
+            "access_token_sha256": (
+                hashlib.sha256(zxx_creds["access_token"].encode("utf-8")).hexdigest()
+                if zxx_creds["access_token"]
+                else ""
+            ),
+            "login_url": settings.zxx_platform.login_url,
+            "browser_login_timeout_seconds": settings.zxx_platform.browser_login_timeout_seconds,
             "browser_login": c.zxx_browser_login.get_status(),
         },
     }

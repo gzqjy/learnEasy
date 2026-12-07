@@ -13,6 +13,19 @@ LearnEasy v2 是一款本地运行的个人与家庭全学段 AI 学习工具，
 
 ## 本地启动
 
+### 方式一：Electron 桌面一体客户端（推荐，开即启、关即停，内置浏览与离线 PDF 引擎）
+
+```bash
+# 1. 构建前端生产产物
+npm --prefix frontend run build
+
+# 2. 安装并启动 Electron 桌面客户端（自动拉起自管本地后端，关闭应用自动停止服务）
+npm --prefix electron install
+npm --prefix electron start
+```
+
+### 方式二：浏览器 + 本地服务模式
+
 ```bash
 # 1. 构建前端生产产物
 npm --prefix frontend run build
@@ -28,6 +41,9 @@ npm --prefix frontend run build
 ```bash
 # 后端单元测试与全链路集成测试
 .venv/bin/pytest -W error backend/tests -v
+
+# Electron 桌面端核心模块与安全测试
+npm --prefix electron test
 
 # 前端组件单元测试与 TypeScript + Vite 生产构建
 npm --prefix frontend test -- --run

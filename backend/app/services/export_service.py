@@ -11,7 +11,12 @@ from typing import Any
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
 from app.core.config import ConfigLoader
-from app.infra.chrome_pdf import PdfRenderError, detect_chrome_binary, render_html_to_a4_pdf
+from app.infra.chrome_pdf import (
+    PdfRenderError,
+    detect_chrome_binary,
+    is_electron_print_bridge_available,
+    render_html_to_a4_pdf,
+)
 from app.infra.latex_renderer import parse_mermaid_tree, render_markdown_for_html
 from app.infra.qr_generator import build_offline_answer_text, generate_qr_svg
 from app.infra.svg_sanitizer import safe_sanitize_svg
@@ -47,8 +52,9 @@ class ExportService:
 
     def _render_pdf(self, template_name: str, context: dict[str, Any], filename_stem: str) -> ExportedPdf:
         settings = self._config_loader.load()
-        chrome_bin = detect_chrome_binary(settings.tools.chrome_bin)
-        if not chrome_bin:
+        use_electron_bridge = is_electron_print_bridge_available()
+        chrome_bin = "" if use_electron_bridge else (detect_chrome_binary(settings.tools.chrome_bin) or "")
+        if not use_electron_bridge and not chrome_bin:
             raise PdfRenderError("未检测到本机 google-chrome / chromium，无法生成离线 PDF（可直接用浏览器打印）")
 
         katex_dir = self._config_loader.resolve_path(settings.paths.katex_dir)

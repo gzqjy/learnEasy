@@ -1,0 +1,111 @@
+{
+  "name": "learneasy-desktop",
+  "version": "2.1.0",
+  "private": true,
+  "description": "LearnEasy v2 Electron 跨平台一体桌面客户端（内置自管后端、官方登录子窗口、外链内置浏览与离线 PDF 打印引擎）",
+  "author": "LearnEasy <noreply@learneasy.local>",
+  "homepage": "https://github.com/gzqjy/learnEasy",
+  "main": "src/main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test tests/*.test.mjs",
+    "pack:linux": "electron-builder --linux deb tar.gz",
+    "pack:win": "electron-builder --win nsis zip",
+    "pack:mac": "electron-builder --mac dmg zip"
+  },
+  "devDependencies": {
+    "electron": "^35.2.0",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "com.learneasy.desktop",
+    "productName": "LearnEasy",
+    "executableName": "learneasy",
+    "directories": {
+      "output": "../dist-release"
+    },
+    "files": [
+      "package.json",
+      "src/**/*"
+    ],
+    "extraResources": [
+      {
+        "from": "../dist/learneasy-backend",
+        "to": "backend",
+        "filter": [
+          "**/*"
+        ]
+      },
+      {
+        "from": "../desktop/assets/icon.png",
+        "to": "icon.png"
+      }
+    ],
+    "linux": {
+      "target": [
+        "deb",
+        "tar.gz"
+      ],
+      "icon": "../desktop/assets/icon.png",
+      "category": "Education;Utility",
+      "maintainer": "LearnEasy <noreply@learneasy.local>",
+      "artifactName": "LearnEasy-Linux-${arch}-${version}.${ext}",
+      "desktop": {
+        "entry": {
+          "Name": "LearnEasy",
+          "Name[zh_CN]": "LearnEasy 智慧学习",
+          "Comment": "LearnEasy v2 AI Learning & Exam Studio",
+          "Comment[zh_CN]": "LearnEasy v2 个人与家庭 AI 智能学习系统",
+          "StartupWMClass": "LearnEasy"
+        }
+      }
+    },
+    "deb": {
+      "packageName": "learneasy",
+      "depends": [
+        "libgtk-3-0 | libgtk-3-0t64",
+        "libnotify4",
+        "libnss3",
+        "libxss1",
+        "libxtst6",
+        "xdg-utils",
+        "libatspi2.0-0 | libatspi2.0-0t64",
+        "libuuid1",
+        "libsecret-1-0",
+        "libasound2 | libasound2t64"
+      ]
+    },
+    "mac": {
+      "icon": "../desktop/assets/icon.icns",
+      "category": "public.app-category.education",
+      "artifactName": "LearnEasy-macOS-${arch}-${version}.${ext}",
+      "target": [
+        "dmg",
+        "zip"
+      ]
+    },
+    "win": {
+      "icon": "../desktop/assets/icon.ico",
+      "artifactName": "LearnEasy-Windows-${arch}-Portable-${version}.${ext}",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "LearnEasy-Windows-${arch}-Setup-${version}.${ext}"
+    }
+  }
+}

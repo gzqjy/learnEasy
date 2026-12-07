@@ -20,7 +20,7 @@ from urllib.parse import urlsplit
 import httpx
 
 from app.ai.presets import BUILTIN_AI_PROVIDERS, build_default_ai_settings
-from app.core.config import ConfigLoader
+from app.core.config import ConfigLoader, build_clean_subprocess_env
 from app.core.database import DatabaseManager
 from app.core.json_repair import JSONRepairError, diagnose_json_failure, parse_structured_json
 from app.core.secrets import SecretsStore
@@ -139,6 +139,7 @@ def _sign_rs256_openssl(signing_input: bytes, private_key_pem: str) -> bytes:
         proc = subprocess.run(
             ["openssl", "dgst", "-sha256", "-sign", tmp_path],
             input=signing_input,
+            env=build_clean_subprocess_env(),
             capture_output=True,
             check=False,
             timeout=10,

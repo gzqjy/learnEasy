@@ -140,11 +140,46 @@ function jsonInit(method: string, body?: unknown): RequestInit {
   };
 }
 
+function extractFilenameFromDisposition(headerVal: string | null, fallbackName: string): string {
+  if (!headerVal) return fallbackName;
+  const utf8Match = /filename\*\s*=\s*UTF-8''([^;\r\n]+)/i.exec(headerVal);
+  if (utf8Match?.[1]) {
+    try {
+      return decodeURIComponent(utf8Match[1].trim());
+    } catch {
+      // 回退解析普通 filename
+    }
+  }
+  const plainMatch = /filename\s*=\s*"?([^";\r\n]+)"?/i.exec(headerVal);
+  if (plainMatch?.[1]) {
+    return plainMatch[1].trim();
+  }
+  return fallbackName;
+}
+
+function triggerBlobDownload(blob: Blob, filename: string): void {
+  const objUrl = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = objUrl;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  window.setTimeout(() => URL.revokeObjectURL(objUrl), 1000);
+}
+
 export async function downloadPdfGet(url: string, fallbackName = 'learneasy.pdf'): Promise<void> {
   if (isMcpAppMode()) {
     return mcpDownloadBinary('GET', url, undefined, fallbackName);
   }
-  window.open(resolveApiUrl(url), '_blank');
+  const resp = await fetch(resolveApiUrl(url), { method: 'GET' });
+  if (!resp.ok) {
+    const err = await resp.json().catch(() => ({}));
+    throw new Error(err?.detail || `导出文件失败（HTTP ${resp.status}）`);
+  }
+  const blob = await resp.blob();
+  const filename = extractFilenameFromDisposition(resp.headers.get('content-disposition'), fallbackName);
+  triggerBlobDownload(blob, filename);
 }
 
 export async function downloadPdfPost(url: string, body: unknown, fallbackName = 'learneasy.pdf'): Promise<void> {
@@ -157,14 +192,8 @@ export async function downloadPdfPost(url: string, body: unknown, fallbackName =
     throw new Error(err?.detail || `导出 PDF 失败（HTTP ${resp.status}）`);
   }
   const blob = await resp.blob();
-  const objUrl = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = objUrl;
-  a.download = fallbackName;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  URL.revokeObjectURL(objUrl);
+  const filename = extractFilenameFromDisposition(resp.headers.get('content-disposition'), fallbackName);
+  triggerBlobDownload(blob, filename);
 }
 
 export const api = {

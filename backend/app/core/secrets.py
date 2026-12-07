@@ -11,7 +11,7 @@ from collections.abc import Iterable
 from pathlib import Path
 
 # 识别需要纳入日志脱敏扫描的环境变量关键词
-_ENV_SECRET_MARKERS = ("API_KEY", "API_TOKEN", "COOKIE", "X_ND_AUTH", "ACCESS_TOKEN", "MAC_KEY", "SECRET")
+_ENV_SECRET_MARKERS = ("API_KEY", "API_TOKEN", "PRINT_TOKEN", "COOKIE", "X_ND_AUTH", "ACCESS_TOKEN", "MAC_KEY", "SECRET")
 
 
 class SecretsStore:

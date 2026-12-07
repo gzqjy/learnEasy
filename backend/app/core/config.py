@@ -23,6 +23,79 @@ def is_frozen_bundle() -> bool:
     return bool(getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS"))
 
 
+_PYI_LIB_ENV_VARS: tuple[str, ...] = (
+    "LD_LIBRARY_PATH",
+    "DYLD_LIBRARY_PATH",
+    "DYLD_FALLBACK_LIBRARY_PATH",
+    "LIBPATH",
+)
+
+
+def _is_path_within(candidate: str, root: Path) -> bool:
+    """判断环境变量路径段是否指向 PyInstaller _MEIPASS 目录或其子目录。"""
+    raw = (candidate or "").strip()
+    if not raw:
+        return False
+    try:
+        resolved = Path(raw).expanduser().resolve()
+        return resolved == root or resolved.is_relative_to(root)
+    except (OSError, ValueError):
+        return False
+
+
+def build_clean_subprocess_env(
+    extra_env: dict[str, str] | None = None,
+    *,
+    base_env: dict[str, str] | None = None,
+) -> dict[str, str]:
+    """构造外部系统命令专用干净环境变量，剥离 PyInstaller 冻结包注入的动态库路径。
+
+    解决 Linux/macOS PyInstaller 独立包中 LD_LIBRARY_PATH=/opt/learneasy/_internal 污染
+    google-chrome / bash / openssl / ollama / nvidia-smi 等外部二进制引发 glibc 冲突的问题。
+    """
+    env = dict(os.environ if base_env is None else base_env)
+
+    # 1. 优先遵循 PyInstaller 官方约定：若存在 *_ORIG 则精确恢复启动前原值
+    for var_name in _PYI_LIB_ENV_VARS:
+        orig_key = f"{var_name}_ORIG"
+        if orig_key in env:
+            orig_val = env.pop(orig_key)
+            if orig_val:
+                env[var_name] = orig_val
+            else:
+                env.pop(var_name, None)
+
+    # 2. 若未提供 *_ORIG 且处于冻结态，按 _MEIPASS 精准过滤剔除捆绑库目录，保留用户其他路径
+    if is_frozen_bundle():
+        meipass_raw = getattr(sys, "_MEIPASS", None)
+        if meipass_raw:
+            meipass_root = Path(str(meipass_raw)).expanduser().resolve()
+            for var_name in (*_PYI_LIB_ENV_VARS, "PYTHONPATH", "QT_PLUGIN_PATH"):
+                current_val = env.get(var_name)
+                if not current_val:
+                    continue
+                kept = [
+                    seg
+                    for seg in current_val.split(os.pathsep)
+                    if seg and not _is_path_within(seg, meipass_root)
+                ]
+                if kept:
+                    env[var_name] = os.pathsep.join(kept)
+                else:
+                    env.pop(var_name, None)
+
+            pyhome = env.get("PYTHONHOME")
+            if pyhome and _is_path_within(pyhome, meipass_root):
+                env.pop("PYTHONHOME", None)
+
+    # 3. 剥离内部桌面打印桥令牌，防止泄露给第三方外部子进程（如 ollama / chrome / openssl）
+    env.pop("LEARNEASY_ELECTRON_PRINT_TOKEN", None)
+
+    if extra_env:
+        env.update(extra_env)
+    return env
+
+
 def get_bundle_root() -> Path:
     if is_frozen_bundle():
         return Path(getattr(sys, "_MEIPASS")).resolve()

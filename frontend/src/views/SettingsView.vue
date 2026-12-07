@@ -467,7 +467,12 @@
               <span class="badge" :class="zxxHasCreds ? 'badge-success' : 'badge-warn'">
                 {{ zxxHasCreds ? '✓ 平台已登录' : '未登录平台' }}
               </span>
-              <button type="button" class="btn btn-primary btn-sm" @click="startZxxLogin">🚀 一键打开 Chrome 登录（主机桌面）</button>
+              <button type="button" class="btn btn-primary btn-sm" :disabled="zxxLoginRunning" @click="startZxxLogin">
+                {{ isElectron ? '🚀 一键打开官方登录窗口（应用内）' : '🚀 一键打开 Chrome 登录（主机桌面）' }}
+              </button>
+              <button v-if="zxxLoginRunning" type="button" class="btn btn-sm" @click="cancelZxxLogin">
+                ✖ 取消登录
+              </button>
               <button type="button" class="btn btn-sm" @click="showManualZxx = !showManualZxx">
                 {{ showManualZxx ? '收起远程粘贴凭据' : '🔑 远程/手机端手动粘贴凭据' }}
               </button>
@@ -894,8 +899,8 @@
           </div>
           <div>
             <label class="f-label">本机离线 PDF 渲染引擎</label>
-            <span class="badge" :class="toolsState?.chrome_available ? 'badge-success' : 'badge-warn'">
-              {{ toolsState?.chrome_available ? `✓ 已检测到 Chrome (${toolsState.chrome_path})` : '未检测到 Chrome（仍可使用浏览器打印）' }}
+            <span class="badge" :class="pdfEngineBadge.ok ? 'badge-success' : 'badge-warn'">
+              {{ pdfEngineBadge.label }}
             </span>
           </div>
           <div>
@@ -913,16 +918,23 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref, watch } from 'vue';
+import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { api, downloadPdfGet, isMcpAppMode } from '@/api/client';
 import { useAppStore } from '@/stores/app';
 import TaskCenterPanel from '@/components/TaskCenterPanel.vue';
+import {
+  formatPdfEngineBadge,
+  isElectronDesktop,
+  startUnifiedZxxLogin,
+  type ZxxLoginController,
+} from '@/utils/desktopBridge';
 
 const route = useRoute();
 const router = useRouter();
 const app = useAppStore();
 const isMcp = isMcpAppMode();
+const isElectron = computed(() => isElectronDesktop());
 const tab = ref<'ai' | 'books' | 'students' | 'network' | 'tasks'>('ai');
 
 function switchTab(next: 'ai' | 'books' | 'students' | 'network' | 'tasks') {
@@ -935,6 +947,9 @@ const aiState = ref<any | null>(null);
 const aiUsage = ref<any | null>(null);
 const netState = ref<any | null>(null);
 const toolsState = ref<any | null>(null);
+const pdfEngineBadge = computed(() => formatPdfEngineBadge(toolsState.value));
+const zxxLoginRunning = ref(false);
+let activeZxxLoginCtrl: ZxxLoginController | null = null;
 const showAllGrades = ref(false);
 const GRADE_OPTIONS = ['一年级', '二年级', '三年级', '四年级', '五年级', '六年级', '七年级', '八年级', '九年级', '高一', '高二', '高三'];
 const studentGradeDrafts = reactive<Record<string, string>>({});
@@ -1465,24 +1480,43 @@ async function saveManualZxx() {
 }
 
 async function startZxxLogin() {
+  if (zxxLoginRunning.value) return;
   errorMsg.value = '';
-  try {
-    const res = await api.startZxxBrowserLogin();
-    zxxLoginMsg.value = res.message || '已拉起本机 Chrome 登录窗口，请在窗口内完成官方登录...';
-    const timer = window.setInterval(async () => {
-      const st = await api.getZxxBrowserLoginStatus();
-      zxxLoginMsg.value = st.message || st.status;
-      if (st.status === 'succeeded') {
-        window.clearInterval(timer);
-        zxxHasCreds.value = true;
-        toastMsg.value = '智慧教育平台官方登录成功，凭据已安全保存！';
-      } else if (st.status === 'failed' || st.status === 'timeout' || st.status === 'cancelled') {
-        window.clearInterval(timer);
-      }
-    }, 2000);
-  } catch (e: any) {
-    errorMsg.value = e.message;
+  toastMsg.value = '';
+  if (activeZxxLoginCtrl) {
+    activeZxxLoginCtrl.cleanup();
+    activeZxxLoginCtrl = null;
   }
+  zxxLoginRunning.value = true;
+  try {
+    activeZxxLoginCtrl = await startUnifiedZxxLogin(api, {
+      onStatus: (message) => {
+        zxxLoginMsg.value = message;
+      },
+      onSucceeded: (message) => {
+        zxxHasCreds.value = true;
+        toastMsg.value = message;
+      },
+      onError: (message) => {
+        errorMsg.value = message;
+      },
+      onFinished: () => {
+        zxxLoginRunning.value = false;
+        activeZxxLoginCtrl = null;
+      },
+    });
+  } catch (e: any) {
+    zxxLoginRunning.value = false;
+    activeZxxLoginCtrl = null;
+    errorMsg.value = e?.message || '启动官方登录失败';
+  }
+}
+
+async function cancelZxxLogin() {
+  if (!activeZxxLoginCtrl) return;
+  const ctrl = activeZxxLoginCtrl;
+  activeZxxLoginCtrl = null;
+  await ctrl.cancel();
 }
 
 async function loadZxxFilters() {
@@ -1740,6 +1774,12 @@ onMounted(async () => {
   );
   if (needAutoFetch) {
     await refreshAllModels();
+  }
+});
+onUnmounted(() => {
+  if (activeZxxLoginCtrl) {
+    activeZxxLoginCtrl.cleanup();
+    activeZxxLoginCtrl = null;
   }
 });
 </script>

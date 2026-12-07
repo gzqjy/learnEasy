@@ -52,7 +52,7 @@ jobs:
           retention-days: 1
 
   build-macos:
-    name: Build macOS (${{ matrix.label }})
+    name: Build macOS Electron (${{ matrix.label }})
     needs: [resolve-version, build-frontend]
     strategy:
       fail-fast: false
@@ -67,6 +67,7 @@ jobs:
     runs-on: ${{ matrix.runner }}
     env:
       APP_VERSION: ${{ needs.resolve-version.outputs.version }}
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -77,34 +78,37 @@ jobs:
         with:
           python-version: '3.12'
           cache: pip
-      - name: Install Python & Desktop packaging dependencies
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install Python backend packaging dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -e ./backend -r desktop/requirements-desktop.txt
-      - name: Generate macOS .icns icon & PyInstaller .app bundle
+          pip install -e ./backend pyinstaller pillow
+      - name: Generate macOS .icns icon & PyInstaller headless backend
         run: |
           python desktop/generate_icons.py
-          pyinstaller --noconfirm desktop/learneasy.spec
-      - name: Package .dmg and .zip
+          pyinstaller --noconfirm desktop/learneasy-backend.spec
+      - name: Install Electron dependencies & package macOS .dmg/.zip
+        working-directory: electron
         run: |
-          mkdir -p dist-release dmg-stage
-          cp -R dist/LearnEasy.app dmg-stage/LearnEasy.app
-          ln -s /Applications dmg-stage/Applications
-          hdiutil create -volname "LearnEasy ${APP_VERSION}" -srcfolder dmg-stage -ov -format UDZO \
-            "dist-release/LearnEasy-macOS-${{ matrix.arch }}-${APP_VERSION}.dmg"
-          ditto -c -k --keepParent dist/LearnEasy.app \
-            "dist-release/LearnEasy-macOS-${{ matrix.arch }}-${APP_VERSION}.zip"
+          if [ -f package-lock.json ]; then npm ci; else npm install; fi
+          npm test
+          npx electron-builder --mac dmg zip --${{ matrix.arch }} -c.extraMetadata.version="${APP_VERSION}"
       - uses: actions/upload-artifact@v4
         with:
           name: macos-${{ matrix.arch }}-release
-          path: dist-release/*
+          path: |
+            dist-release/*.dmg
+            dist-release/*.zip
 
   build-windows:
-    name: Build Windows (x64)
+    name: Build Windows Electron (x64)
     needs: [resolve-version, build-frontend]
     runs-on: windows-latest
     env:
       APP_VERSION: ${{ needs.resolve-version.outputs.version }}
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -115,35 +119,33 @@ jobs:
         with:
           python-version: '3.12'
           cache: pip
-      - name: Install Python & Desktop packaging dependencies
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install Python backend packaging dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -e ./backend -r desktop/requirements-desktop.txt
-      - name: Generate Windows .ico icon & PyInstaller bundle
+          pip install -e ./backend pyinstaller pillow
+      - name: Generate Windows .ico icon & PyInstaller headless backend
         run: |
           python desktop/generate_icons.py
-          pyinstaller --noconfirm desktop/learneasy.spec
-      - name: Package Portable ZIP and Setup EXE
+          pyinstaller --noconfirm desktop/learneasy-backend.spec
+      - name: Install Electron dependencies & package Windows Setup EXE / Portable ZIP
+        working-directory: electron
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force -Path dist-release | Out-Null
-          Compress-Archive -Path "dist/LearnEasy/*" -DestinationPath "dist-release/LearnEasy-Windows-x64-Portable-$env:APP_VERSION.zip" -Force
-          $iscc = Get-Command iscc -ErrorAction SilentlyContinue
-          if (-not $iscc -and (Test-Path "C:\Program Files (x86)\Inno Setup 6\ISCC.exe")) {
-            $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
-          }
-          if ($iscc) {
-            & $iscc "/DAppVersion=$env:APP_VERSION" "desktop/windows_installer.iss"
-          } else {
-            Write-Host "Inno Setup not found; portable ZIP is ready."
-          }
+          if (Test-Path package-lock.json) { npm ci } else { npm install }
+          npm test
+          npx electron-builder --win nsis zip --x64 "-c.extraMetadata.version=$env:APP_VERSION"
       - uses: actions/upload-artifact@v4
         with:
           name: windows-x64-release
-          path: dist-release/*
+          path: |
+            dist-release/*.exe
+            dist-release/*.zip
 
   build-linux-amd64:
-    name: Build Linux (amd64)
+    name: Build Linux Electron (amd64)
     needs: [resolve-version, build-frontend]
     runs-on: ubuntu-latest
     env:
@@ -158,23 +160,32 @@ jobs:
         with:
           python-version: '3.12'
           cache: pip
-      - name: Install Python & Desktop packaging dependencies
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install Python backend packaging dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -e ./backend -r desktop/requirements-desktop.txt
-      - name: Generate icon & PyInstaller bundle
+          pip install -e ./backend pyinstaller pillow
+      - name: Generate icon & PyInstaller headless backend
         run: |
           python desktop/generate_icons.py
-          pyinstaller --noconfirm desktop/learneasy.spec
-      - name: Build Linux amd64 .tar.gz and .deb
-        run: bash desktop/linux/build_linux_pkg.sh amd64 amd64 frozen "${APP_VERSION}"
+          pyinstaller --noconfirm desktop/learneasy-backend.spec
+      - name: Install Electron dependencies & package Linux amd64 .deb/.tar.gz
+        working-directory: electron
+        run: |
+          if [ -f package-lock.json ]; then npm ci; else npm install; fi
+          npm test
+          npx electron-builder --linux deb tar.gz --x64 -c.extraMetadata.version="${APP_VERSION}"
       - uses: actions/upload-artifact@v4
         with:
           name: linux-amd64-release
-          path: dist-release/*
+          path: |
+            dist-release/*.deb
+            dist-release/*.tar.gz
 
   build-linux-arm64:
-    name: Build Linux (arm64)
+    name: Build Linux Electron (arm64)
     needs: [resolve-version, build-frontend]
     runs-on: ubuntu-latest
     env:
@@ -185,26 +196,36 @@ jobs:
         with:
           name: frontend-dist
           path: frontend/dist
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
       - uses: docker/setup-qemu-action@v3
         with:
           platforms: arm64
-      - name: Build arm64 PyInstaller bundle inside linux/arm64 container
+      - name: Build arm64 PyInstaller headless backend inside linux/arm64 container
         run: |
           docker run --rm --platform linux/arm64 \
             -v "${PWD}:/workspace" -w /workspace \
-            -e APP_VERSION="${APP_VERSION}" \
             python:3.12-slim bash -c '
               set -euo pipefail
-              apt-get update && apt-get install -y --no-install-recommends binutils dpkg
+              apt-get update && apt-get install -y --no-install-recommends binutils
               pip install --no-cache-dir -e ./backend pyinstaller pillow
               python desktop/generate_icons.py
-              pyinstaller --noconfirm desktop/learneasy.spec
-              bash desktop/linux/build_linux_pkg.sh arm64 arm64 frozen "${APP_VERSION}"
+              pyinstaller --noconfirm desktop/learneasy-backend.spec
+              chmod -R a+rX dist/learneasy-backend desktop/assets
             '
+      - name: Package Linux arm64 Electron .deb/.tar.gz on host
+        working-directory: electron
+        run: |
+          if [ -f package-lock.json ]; then npm ci; else npm install; fi
+          npm test
+          npx electron-builder --linux deb tar.gz --arm64 -c.extraMetadata.version="${APP_VERSION}"
       - uses: actions/upload-artifact@v4
         with:
           name: linux-arm64-release
-          path: dist-release/*
+          path: |
+            dist-release/*.deb
+            dist-release/*.tar.gz
 
   build-linux-loongson:
     name: Build Linux (${{ matrix.arch_label }} PyInstaller)
@@ -426,10 +447,10 @@ jobs:
             ## LearnEasy v${{ needs.resolve-version.outputs.version }} 多平台客户端
 
             ### 下载与使用说明
-            - **macOS (Apple Silicon M1/M2/M3/M4)**：`LearnEasy-macOS-arm64-*.dmg`（或 `.zip`）。首次打开如提示「无法验证开发者」，请右键点击应用 → 打开，或在「系统设置 → 隐私与安全性」中点击「仍要打开」。
-            - **macOS (Intel)**：`LearnEasy-macOS-x64-*.dmg`（或 `.zip`）。
-            - **Windows (x64)**：`LearnEasy-Windows-x64-Setup-*.exe` 安装包，或免安装绿色版 `LearnEasy-Windows-x64-Portable-*.zip`。
-            - **Linux (amd64 / arm64 / mips64el / loongarch64)**：全架构均优先采用 PyInstaller 独立可执行一体包，提供 `.deb` 安装包与 `.tar.gz` 绿色包（`amd64`、`arm64`、`mips64el`、`loongarch64` 全覆盖，可直接 `sudo dpkg -i` 安装或解压执行 `./install.sh`）。
+            - **macOS Electron 一体客户端 (Apple Silicon / Intel)**：`LearnEasy-macOS-arm64-*.dmg` / `LearnEasy-macOS-x64-*.dmg`（或 `.zip`）。打开即自动启动内置本地服务与界面，应用内统一接管智慧教育平台登录、外链浏览与离线 PDF 导出，关闭窗口自动停止后台服务。首次打开如提示「无法验证开发者」，请右键点击应用 → 打开，或在「系统设置 → 隐私与安全性」中点击「仍要打开」。
+            - **Windows Electron 一体客户端 (x64)**：`LearnEasy-Windows-x64-Setup-*.exe` 安装包，或免安装绿色版 `LearnEasy-Windows-x64-Portable-*.zip`（开即启、关即停，无需额外安装 Chrome）。
+            - **Linux Electron 一体客户端 (amd64 / arm64)**：提供 `.deb` 安装包（可直接 `sudo dpkg -i` 平滑覆盖升级旧版）与 `.tar.gz` 绿色包，内置 Chromium 运行时与自管后端，彻底免除系统 Chrome 环境依赖。
+            - **Linux 信创架构 (mips64el / loongarch64)**：保留 PyInstaller 独立可执行 `.deb` / `.tar.gz` 兼容包（已内置干净子进程环境清洗）。
             - **Android (手机与平板)**：`LearnEasy-Android-*.apk`。支持两种模式一键切换：在家连电脑局域网同步，或配合附带的 `LearnEasy-Android-Termux-Offline-*.sh`（Termux 方案 B）在手机/平板本机单机纯离线运行（选定 Ollama 自动开启、切回云端自动关闭省内存）。
             - **iOS (iPhone & iPad)**：`LearnEasy-iOS-*-unsigned.ipa`（未签名通用安装包）。可使用 **AltStore / SideStore / Sideloadly / TrollStore**（或个人免费 Apple ID 重签）安装到 iPhone / iPad，打开后连接电脑/Mac 局域网地址即可同步使用。
           files: release-artifacts/*

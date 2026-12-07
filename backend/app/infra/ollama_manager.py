@@ -21,6 +21,8 @@ from urllib.parse import urlparse
 
 import httpx
 
+from app.core.config import build_clean_subprocess_env
+
 logger = logging.getLogger(__name__)
 
 _LOCAL_HOSTS = {"", "127.0.0.1", "localhost", "0.0.0.0", "::1"}
@@ -247,7 +249,7 @@ class OllamaProcessManager:
         host = parsed.hostname or "127.0.0.1"
         port = parsed.port or 11434
 
-        env = os.environ.copy()
+        env = build_clean_subprocess_env()
         env["OLLAMA_HOST"] = f"{host}:{port}"
         # 移动端（Android Termux）与轻薄本默认限制同时驻留 1 个模型，防止内存溢出
         env.setdefault("OLLAMA_MAX_LOADED_MODELS", "1")

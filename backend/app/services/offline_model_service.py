@@ -30,7 +30,7 @@ from app.ai.prompts import (
     SVG_FIGURE_BACKFILL_SYSTEM,
 )
 from app.ai.service import AIService
-from app.core.config import ConfigLoader
+from app.core.config import ConfigLoader, build_clean_subprocess_env
 from app.core.database import DatabaseManager
 from app.infra.offline_ocr import get_offline_ocr_info
 from app.infra.ollama_manager import OllamaProcessManager, is_ollama_selected
@@ -50,6 +50,7 @@ def _detect_training_hardware() -> dict[str, Any]:
         try:
             out = subprocess.check_output(
                 ["nvidia-smi", "--query-gpu=name", "--format=csv,noheader"],
+                env=build_clean_subprocess_env(),
                 timeout=3,
                 text=True,
                 stderr=subprocess.DEVNULL,

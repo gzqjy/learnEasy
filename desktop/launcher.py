@@ -32,7 +32,7 @@ _BACKEND_DIR = _THIS_DIR.parent / "backend"
 if not getattr(sys, "frozen", False) and _BACKEND_DIR.is_dir():
     sys.path.insert(0, str(_BACKEND_DIR))
 
-from app.core.config import get_bundle_root, get_user_data_dir  # noqa: E402
+from app.core.config import build_clean_subprocess_env, get_bundle_root, get_user_data_dir  # noqa: E402
 from app.infra.chrome_pdf import detect_chrome_binary  # noqa: E402
 from app.main import create_app  # noqa: E402
 import uvicorn  # noqa: E402
@@ -97,6 +97,7 @@ def _launch_app_mode_browser(url: str) -> bool:
         try:
             subprocess.Popen(
                 [bin_path, f"--app={url}", "--window-size=1360,880"],
+                env=build_clean_subprocess_env(),
                 stdin=subprocess.DEVNULL,
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
@@ -114,10 +115,27 @@ def _open_fallback_ui(url: str) -> bool:
         return False
     if _launch_app_mode_browser(url):
         return True
+    # 在 PyInstaller 冻结态下调用 xdg-open 等系统脚本前临时恢复干净库路径，防止 glibc 冲突
+    clean_env = build_clean_subprocess_env()
+    saved_env: dict[str, str | None] = {}
+    keys_to_sync = set(os.environ.keys()) | set(clean_env.keys())
+    for k in keys_to_sync:
+        if os.environ.get(k) != clean_env.get(k):
+            saved_env[k] = os.environ.get(k)
+            if k in clean_env:
+                os.environ[k] = clean_env[k]
+            else:
+                os.environ.pop(k, None)
     try:
         return bool(webbrowser.open(url))
     except Exception:
         return False
+    finally:
+        for k, orig in saved_env.items():
+            if orig is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = orig
 
 
 def _check_existing_health(port: int) -> bool:

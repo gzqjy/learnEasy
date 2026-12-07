@@ -52,3 +52,15 @@ jobs:
           SIZE=$(stat -c "%s" dist-mcp/index.html)
           echo "dist-mcp/index.html size: ${SIZE} bytes"
           test "${SIZE}" -lt 1048576
+
+  electron-core-tests:
+    name: Electron Core Modules & Security Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Run Electron unit & integration tests
+        working-directory: electron
+        run: npm test

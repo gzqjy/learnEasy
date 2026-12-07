@@ -27,12 +27,13 @@ import time
 import uuid
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any, Literal
 from urllib.parse import urlsplit
 
 import httpx
 
-from app.core.config import ConfigLoader, resolve_config_relative_path
+from app.core.config import ConfigLoader, build_clean_subprocess_env, resolve_config_relative_path
 from app.core.secrets import SecretsStore
 
 logger = logging.getLogger(__name__)
@@ -473,6 +474,7 @@ class _LoginSessionState:
     mac_key_masked: str = ""
     ignored_access_tokens: set[str] = field(default_factory=set)
     cdp_port: int = 0
+    stderr_log_path: Path | None = None
     process: subprocess.Popen[Any] | None = None
     poll_task: asyncio.Task[None] | None = None
 
@@ -605,6 +607,7 @@ class ZxxBrowserLoginManager:
             )
             cdp_port = _allocate_loopback_port()
 
+            stderr_log_path = profile_dir / "chrome_launch.stderr.log"
             cmd = [
                 chrome_bin,
                 f"--remote-debugging-port={cdp_port}",
@@ -614,15 +617,29 @@ class ZxxBrowserLoginManager:
                 "--no-default-browser-check",
                 login_url,
             ]
+            stderr_fh = None
             try:
+                stderr_fh = stderr_log_path.open("wb")
+                if os.name == "posix":
+                    try:
+                        os.chmod(stderr_log_path, 0o600)
+                    except OSError:
+                        pass
                 proc = subprocess.Popen(
                     cmd,
+                    env=build_clean_subprocess_env(),
                     stdout=subprocess.DEVNULL,
-                    stderr=subprocess.DEVNULL,
+                    stderr=stderr_fh,
                     start_new_session=(os.name == "posix"),
                 )
             except OSError as exc:
                 raise BrowserLoginError(f"启动可见 Chrome 窗口失败: {exc}") from exc
+            finally:
+                if stderr_fh is not None:
+                    try:
+                        stderr_fh.close()
+                    except OSError:
+                        pass
 
             now_iso = _utc_now_iso()
             expires_epoch = time.time() + timeout_seconds
@@ -656,6 +673,7 @@ class ZxxBrowserLoginManager:
                 mac_key_masked="",
                 ignored_access_tokens=ignored_tokens,
                 cdp_port=cdp_port,
+                stderr_log_path=stderr_log_path,
                 process=proc,
                 poll_task=None,
             )
@@ -803,13 +821,33 @@ class ZxxBrowserLoginManager:
                         ignored_tokens = set(self._state.ignored_access_tokens)
 
                     if proc is None or proc.poll() is not None:
+                        exit_code = proc.returncode if proc is not None else None
+                        stderr_tail = ""
+                        async with self._lock:
+                            log_path = self._state.stderr_log_path
+                        if exit_code not in (None, 0) and log_path is not None and log_path.is_file():
+                            try:
+                                raw_err = log_path.read_text(encoding="utf-8", errors="replace").strip()
+                                lines = [ln.strip() for ln in raw_err.splitlines() if ln.strip()]
+                                stderr_tail = " | ".join(lines[-3:])[:280]
+                            except OSError:
+                                stderr_tail = ""
+
                         async with self._lock:
                             if self._state.session_id == session_id and self._state.status == "waiting_for_login":
                                 self._state.process = None
                                 self._state.poll_task = None
-                                self._state.status = "cancelled"
                                 self._state.updated_at = _utc_now_iso()
-                                self._state.message = "官方登录窗口已关闭，未获取到新的有效凭据"
+                                if exit_code not in (None, 0):
+                                    self._state.status = "failed"
+                                    hint = f": {stderr_tail}" if stderr_tail else ""
+                                    self._state.message = (
+                                        f"Chrome 登录窗口异常退出（退出码 {exit_code}）{hint}；"
+                                        "如无法打开请改用下方的手动粘贴 ND_UC_AUTH 方式"
+                                    )
+                                else:
+                                    self._state.status = "cancelled"
+                                    self._state.message = "官方登录窗口已关闭，未获取到新的有效凭据"
                         return
 
                     if time.monotonic() >= expires_mono:

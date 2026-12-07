@@ -66,6 +66,7 @@ def create_app(
         try:
             yield
         finally:
+            await active_container.zxx_browser_login.shutdown()
             await active_container.auto_heal.shutdown()
             await active_container.pipeline.shutdown()
             await active_container.ollama_manager.shutdown()
